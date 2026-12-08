@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@layer base {
+body {
+font-family: var(--font-inter), var(--font-noto-sans-jp), sans-serif;
+color: #363636;
+}
+
+input,
+textarea,
+select,
+option {
+color: #363636;
+}
+
+input::placeholder,
+textarea::placeholder {
+color: rgba(54, 54, 54, 0.45);
+}
+
+select option {
+background-color: #ffffff;
+color: #363636;
+}
+}
+
+/* Custom scrollbar for sleek admin UI */
+::-webkit-scrollbar {
+width: 6px;
+height: 6px;
+}
+
+::-webkit-scrollbar-track {
+background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+background: rgba(255, 219, 135, 0.55);
+border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+background: rgba(255, 219, 135, 0.85);
+}
