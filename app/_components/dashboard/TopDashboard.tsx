@@ -10,7 +10,7 @@ import {
   MasterCategory,
   MasterItem,
   Role,
-} from '../../data/mockData';
+} from '../../_data/mockData';
 import { ActionButton, SectionCard } from '../ui/FormControls';
 
 interface TopDashboardProps {

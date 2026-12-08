@@ -6,7 +6,7 @@ import {
   BasicEntityRecord,
   ContactPerson,
   OverviewItem,
-} from '../../data/mockData';
+} from '../../_data/mockData';
 import {
   ActionButton,
   FieldRow,

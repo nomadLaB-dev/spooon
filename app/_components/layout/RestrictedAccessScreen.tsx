@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { ArrowLeft, ShieldAlert } from 'lucide-react';
-import { Role } from '../../data/mockData';
+import { Role } from '../../_data/mockData';
 import { ActionButton, SectionCard } from '../ui/FormControls';
 
 interface RestrictedAccessScreenProps {

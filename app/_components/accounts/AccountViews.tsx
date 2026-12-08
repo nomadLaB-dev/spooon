@@ -7,7 +7,7 @@ import {
   AccountStatus,
   OFFICES_WITH_FACILITIES,
   Role,
-} from '../../data/mockData';
+} from '../../_data/mockData';
 import {
   ActionButton,
   FieldRow,

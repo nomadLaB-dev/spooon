@@ -11,7 +11,7 @@ import {
   JobFormData,
   OverviewData,
   PublishStatus,
-} from '../../data/mockData';
+} from '../../_data/mockData';
 import {
   ActionButton,
   FieldRow,

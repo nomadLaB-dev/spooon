@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Role } from '../../data/mockData';
+import { Role } from '../../_data/mockData';
 import { ActionButton, FieldRow, SelectInput, TextInput } from '../ui/FormControls';
 
 interface LoginScreenProps {
