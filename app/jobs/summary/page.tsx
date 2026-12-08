@@ -1,0 +1,17 @@
+'use client';
+
+import { useAdmin } from '../../_components/providers/AdminProvider';
+import { JobSummary } from '../../_components/jobs/JobViews';
+
+// URL: /jobs/summary  求人サマリ
+export default function JobSummaryPage() {
+  const admin = useAdmin();
+  return (
+    <JobSummary
+      summaries={admin.jobSummaries}
+      onToggleSummaryStatus={admin.handleToggleSummaryStatus}
+      onNavigateJobList={() => admin.navigateTo('jobList')}
+      onBack={admin.handleBack}
+    />
+  );
+}

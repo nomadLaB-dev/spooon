@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { Inter, Noto_Sans_JP } from 'next/font/google';
 import './globals.css';
+import { AdminProvider } from './_components/providers/AdminProvider';
+import { AdminShell } from './_components/layout/AdminShell';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -30,7 +32,9 @@ export default function RootLayout({
   return (
     <html lang="ja" className={`${inter.variable} ${notoSansJP.variable}`}>
       <body className="bg-[#ffffff] text-[#363636] antialiased">
-        {children}
+        <AdminProvider>
+          <AdminShell>{children}</AdminShell>
+        </AdminProvider>
       </body>
     </html>
   );

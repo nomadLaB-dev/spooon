@@ -7,7 +7,7 @@ import {
   JobFormData,
   JobSummaryItem,
   OverviewData,
-} from '../../data/mockData';
+} from '../../_data/mockData';
 import {
   ActionButton,
   SectionCard,

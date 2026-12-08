@@ -8,7 +8,7 @@ import {
   OverviewCategory,
   OverviewItem,
   Role,
-} from '../../data/mockData';
+} from '../../_data/mockData';
 import {
   ActionButton,
   FieldRow,

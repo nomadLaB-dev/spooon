@@ -16,7 +16,7 @@ import {
   OverviewData,
   OverviewItem,
   Role,
-} from '../../data/mockData';
+} from '../../_data/mockData';
 import { ActionButton, SectionCard, TextInput } from '../ui/FormControls';
 import { ContactPersonCreateModal } from '../ui/Modals';
 import { StatusBadge } from '../ui/StatusAndToast';
