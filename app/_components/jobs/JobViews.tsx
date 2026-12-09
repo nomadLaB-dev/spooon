@@ -277,6 +277,7 @@ interface JobSummaryProps {
   summaries: JobSummaryItem[];
   onToggleSummaryStatus: (id: string) => void;
   onNavigateJobList: () => void;
+  onSelectJobDetail?: (row: JobSummaryItem) => void;
   onBack: () => void;
 }
 
@@ -284,6 +285,7 @@ export const JobSummary = ({
   summaries,
   onToggleSummaryStatus,
   onNavigateJobList,
+  onSelectJobDetail,
   onBack,
 }: JobSummaryProps) => {
   const [keyword, setKeyword] = useState('');
@@ -367,7 +369,11 @@ export const JobSummary = ({
                     });
 
                   return (
-                    <tr key={row.id} className="hover:bg-[#FFC547]/15">
+                    <tr
+                      key={row.id}
+                      onClick={() => onSelectJobDetail?.(row)}
+                      className="hover:bg-[#FFC547]/15 cursor-pointer"
+                    >
                       <td className="px-4 py-3 whitespace-nowrap">
                         <StatusBadge status={row.status} />
                       </td>
@@ -390,7 +396,10 @@ export const JobSummary = ({
                           ))}
                         </div>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td
+                        className="px-4 py-3 whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <div className="flex items-center gap-2">
                           <ActionButton size="sm" variant="outline" onClick={onNavigateJobList}>
                             <Edit size={13} className="mr-1" />
