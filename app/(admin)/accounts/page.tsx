@@ -1,9 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useAdmin } from '../_components/providers/AdminProvider';
-import { AccountList } from '../_components/accounts/AccountViews';
-import { accountDetailPath } from '../_lib/routes';
+import { useAdmin } from '../../_components/providers/AdminProvider';
+import { AccountList } from '../../_components/accounts/AccountViews';
+import { accountDetailPath } from '../../_lib/routes';
 
 // URL: /accounts  アカウント一覧
 export default function AccountListPage() {

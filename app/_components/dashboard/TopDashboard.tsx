@@ -28,8 +28,6 @@ interface TopDashboardProps {
 }
 
 export const TopDashboard = ({
-  currentRole,
-  userEmail,
   jobs,
   jobSummaries,
   accounts,
@@ -57,11 +55,6 @@ export const TopDashboard = ({
           <p className="text-xs text-[#7A5400] mt-0.5">
             Spooon！ 管理システムの全体状況と主要メニューへのショートカットです。
           </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="px-3 py-1 rounded-full bg-white border-2 border-[#FFDB87] text-xs font-semibold text-[#2E1F00]">
-            ログイン中: {userEmail}（{currentRole}）
-          </span>
         </div>
       </div>
 

@@ -46,6 +46,8 @@ interface AdminContextValue {
   overviewData: OverviewData;
   jobs: JobFormData[];
   jobSummaries: JobSummaryItem[];
+  viewingJobId: string | null;
+  setViewingJobId: (id: string | null) => void;
 
   navigateTo: (page: string) => void;
   goToTopPage: () => void;
@@ -53,6 +55,7 @@ interface AdminContextValue {
   handleLogin: (email: string, role: Role) => void;
   handleLogout: () => void;
   handleRoleSwitch: (role: Role) => void;
+  handleOpenJobDetailBySummary: (summary: JobSummaryItem) => void;
 
   handleToggleAccountStatus: (id: string) => void;
   handleCreateAccount: (newAcc: Omit<Account, 'id'>) => void;
@@ -96,6 +99,7 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
   const [overviewData, setOverviewData] = useState<OverviewData>(INITIAL_OVERVIEW_DATA);
   const [jobs, setJobs] = useState<JobFormData[]>(INITIAL_JOBS);
   const [jobSummaries, setJobSummaries] = useState<JobSummaryItem[]>(INITIAL_JOB_SUMMARIES);
+  const [viewingJobId, setViewingJobId] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -133,6 +137,10 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
 
   const handleLogout = () => {
     setIsLoggedIn(false);
+    document.cookie = 'session_token=; path=/; max-age=0; SameSite=Lax';
+    document.cookie = 'user_role=; path=/; max-age=0; SameSite=Lax';
+    router.push('/login');
+    router.refresh();
   };
 
   const handleRoleSwitch = (nextRole: Role) => {
@@ -142,6 +150,19 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
     if (!isPageAllowedForRole(pageIdFromPath(window.location.pathname), nextRole)) {
       router.replace('/');
     }
+  };
+
+  const handleOpenJobDetailBySummary = (summary: JobSummaryItem) => {
+    const matchedJob =
+      jobs.find(
+        (j) =>
+          j.id === (summary as JobSummaryItem & { jobId?: string }).jobId ||
+          j.id === summary.id ||
+          j.title === summary.jobName
+      ) || null;
+
+    setViewingJobId(matchedJob?.id ?? summary.id);
+    navigateTo('jobList');
   };
 
   const handleToggleAccountStatus = (id: string) => {
@@ -268,12 +289,15 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
     overviewData,
     jobs,
     jobSummaries,
+    viewingJobId,
+    setViewingJobId,
     navigateTo,
     goToTopPage,
     handleBack,
     handleLogin,
     handleLogout,
     handleRoleSwitch,
+    handleOpenJobDetailBySummary,
     handleToggleAccountStatus,
     handleCreateAccount,
     handleUpdateAccount,

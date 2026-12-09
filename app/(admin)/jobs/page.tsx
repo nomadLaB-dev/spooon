@@ -1,7 +1,7 @@
 'use client';
 
-import { useAdmin } from '../_components/providers/AdminProvider';
-import { JobList } from '../_components/jobs/JobViews';
+import { useAdmin } from '../../_components/providers/AdminProvider';
+import { JobList } from '../../_components/jobs/JobViews';
 
 // URL: /jobs  求人一覧
 export default function JobListPage() {

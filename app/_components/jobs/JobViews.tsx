@@ -18,6 +18,33 @@ import { ConfirmModal } from '../ui/Modals';
 import { StatusBadge } from '../ui/StatusAndToast';
 import { JobFormView } from './JobFormView';
 
+export interface SummaryMediaInfo {
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+type MediaEntry = string | SummaryMediaInfo;
+
+const normalizeMediaEntry = (
+  entry: MediaEntry,
+  fallbackCreatedAt: string,
+  fallbackUpdatedAt: string
+): SummaryMediaInfo => {
+  if (typeof entry === 'string') {
+    return {
+      name: entry,
+      createdAt: fallbackCreatedAt,
+      updatedAt: fallbackUpdatedAt,
+    };
+  }
+  return {
+    name: entry.name,
+    createdAt: entry.createdAt || fallbackCreatedAt,
+    updatedAt: entry.updatedAt || fallbackUpdatedAt,
+  };
+};
+
 interface JobListProps {
   jobs: JobFormData[];
   contactPersons: ContactPerson[];
@@ -250,6 +277,7 @@ interface JobSummaryProps {
   summaries: JobSummaryItem[];
   onToggleSummaryStatus: (id: string) => void;
   onNavigateJobList: () => void;
+  onSelectJobDetail?: (row: JobSummaryItem) => void;
   onBack: () => void;
 }
 
@@ -257,6 +285,7 @@ export const JobSummary = ({
   summaries,
   onToggleSummaryStatus,
   onNavigateJobList,
+  onSelectJobDetail,
   onBack,
 }: JobSummaryProps) => {
   const [keyword, setKeyword] = useState('');
@@ -265,11 +294,14 @@ export const JobSummary = ({
   const filteredRows = useMemo(() => {
     const q = keyword.trim().toLowerCase();
     return summaries.filter((s) => {
+      const mediaEntries = (s.mediaList || []) as unknown as MediaEntry[];
       const matchesKeyword =
         !q ||
         s.id.toLowerCase().includes(q) ||
         s.jobName.toLowerCase().includes(q) ||
-        (s.mediaList || []).some((m) => m.toLowerCase().includes(q));
+        mediaEntries.some((m) =>
+          (typeof m === 'string' ? m : m.name).toLowerCase().includes(q)
+        );
       const matchesStatus = statusFilter === 'すべて' || s.status === statusFilter;
       return matchesKeyword && matchesStatus;
     });
@@ -311,8 +343,6 @@ export const JobSummary = ({
                 <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">状態</th>
                 <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">求人名</th>
                 <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">掲載媒体</th>
-                <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">作成日</th>
-                <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">更新日</th>
                 <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">
                   アクション
                 </th>
@@ -321,48 +351,72 @@ export const JobSummary = ({
             <tbody className="divide-y-2 divide-[#FFDB87] bg-white">
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-[#7A5400]">
+                  <td colSpan={4} className="px-4 py-8 text-center text-[#7A5400]">
                     該当する求人サマリはありません。
                   </td>
                 </tr>
               ) : (
-                filteredRows.map((row) => (
-                  <tr key={row.id} className="hover:bg-[#FFC547]/15">
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <StatusBadge status={row.status} />
-                    </td>
-                    <td className="px-4 py-3 font-medium text-[#363636]">{row.jobName}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1.5">
-                        {(row.mediaList || []).map((m) => (
-                          <span
-                            key={m}
-                            className="px-2 py-0.5 rounded bg-white border-2 border-[#FFDB87] text-xs font-medium text-[#363636]"
+                filteredRows.map((row) => {
+                  const rawMedia = (row.mediaList || []) as unknown as MediaEntry[];
+                  const sortedMedia = rawMedia
+                    .map((item) =>
+                      normalizeMediaEntry(item, row.createdAt || '-', row.updatedAt || '-')
+                    )
+                    .sort((a, b) => {
+                      const timeA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+                      const timeB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+                      return (Number.isNaN(timeB) ? 0 : timeB) - (Number.isNaN(timeA) ? 0 : timeA);
+                    });
+
+                  return (
+                    <tr
+                      key={row.id}
+                      onClick={() => onSelectJobDetail?.(row)}
+                      className="hover:bg-[#FFC547]/15 cursor-pointer"
+                    >
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <StatusBadge status={row.status} />
+                      </td>
+                      <td className="px-4 py-3 font-medium text-[#363636]">{row.jobName}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1.5">
+                          {sortedMedia.map((media) => (
+                            <span
+                              key={media.name}
+                              title={`作成日: ${media.createdAt} / 更新日: ${media.updatedAt}`}
+                              className="relative group px-2 py-0.5 rounded bg-white border-2 border-[#FFDB87] text-xs font-medium text-[#363636] cursor-default"
+                            >
+                              {media.name}
+                              <span className="pointer-events-none hidden group-hover:block absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 w-max px-2.5 py-1.5 rounded bg-[#2E1F00] text-white text-[11px] leading-snug shadow-md z-30 whitespace-nowrap">
+                                作成日: {media.createdAt}
+                                <br />
+                                更新日: {media.updatedAt}
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td
+                        className="px-4 py-3 whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="flex items-center gap-2">
+                          <ActionButton size="sm" variant="outline" onClick={onNavigateJobList}>
+                            <Edit size={13} className="mr-1" />
+                            編集
+                          </ActionButton>
+                          <ActionButton
+                            size="sm"
+                            variant={row.status === '公開中' ? 'danger' : 'secondary'}
+                            onClick={() => onToggleSummaryStatus(row.id)}
                           >
-                            {m}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-[#363636]">{row.createdAt}</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-[#363636]">{row.updatedAt}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <ActionButton size="sm" variant="outline" onClick={onNavigateJobList}>
-                          <Edit size={13} className="mr-1" />
-                          編集
-                        </ActionButton>
-                        <ActionButton
-                          size="sm"
-                          variant={row.status === '公開中' ? 'danger' : 'secondary'}
-                          onClick={() => onToggleSummaryStatus(row.id)}
-                        >
-                          {row.status === '公開中' ? '停止' : '公開'}
-                        </ActionButton>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                            {row.status === '公開中' ? '停止' : '公開'}
+                          </ActionButton>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
