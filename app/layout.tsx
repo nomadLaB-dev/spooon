@@ -1,8 +1,6 @@
 import type { Metadata } from 'next';
 import { Inter, Noto_Sans_JP } from 'next/font/google';
 import './globals.css';
-import { AdminProvider } from './_components/providers/AdminProvider';
-import { AdminShell } from './_components/layout/AdminShell';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -23,7 +21,6 @@ export const metadata: Metadata = {
   description: 'Spooon！ 採用・拠点・マスタ統合管理システム',
 };
 
-// アプリケーション全体を包むルートレイアウトコンポーネント
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -32,9 +29,7 @@ export default function RootLayout({
   return (
     <html lang="ja" className={`${inter.variable} ${notoSansJP.variable}`}>
       <body className="bg-[#ffffff] text-[#363636] antialiased">
-        <AdminProvider>
-          <AdminShell>{children}</AdminShell>
-        </AdminProvider>
+        {children}
       </body>
     </html>
   );

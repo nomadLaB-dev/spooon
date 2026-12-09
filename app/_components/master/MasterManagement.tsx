@@ -30,9 +30,9 @@ type MasterTabKey =
   | 'contacts';
 
 const MASTER_TABS: { key: MasterTabKey; label: string; prefix: string }[] = [
-  { key: 'corporateBundle', label: '法人マスタ（法人基本情報・会社概要統合）', prefix: 'CORP' },
-  { key: 'departmentBundle', label: '事業マスタ（基本情報・概要）', prefix: 'DEPT' },
-  { key: 'facilityBundle', label: '施設マスタ（基本情報・概要）', prefix: 'FAC' },
+  { key: 'corporateBundle', label: '法人（法人基本情報・会社概要統合）', prefix: 'CORP' },
+  { key: 'departmentBundle', label: '事業（基本情報・概要）', prefix: 'DEPT' },
+  { key: 'facilityBundle', label: '施設（基本情報・概要）', prefix: 'FAC' },
   { key: 'employment', label: '雇用形態', prefix: 'EMP' },
   { key: 'jobType', label: '職種', prefix: 'JOBT' },
   { key: 'media', label: '求人媒体', prefix: 'MED' },

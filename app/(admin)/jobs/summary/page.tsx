@@ -1,7 +1,7 @@
 'use client';
 
-import { useAdmin } from '../../_components/providers/AdminProvider';
-import { JobSummary } from '../../_components/jobs/JobViews';
+import { useAdmin } from '../../../_components/providers/AdminProvider';
+import { JobSummary } from '../../../_components/jobs/JobViews';
 
 // URL: /jobs/summary  求人サマリ
 export default function JobSummaryPage() {

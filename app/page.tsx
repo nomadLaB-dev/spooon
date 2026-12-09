@@ -1,24 +1,15 @@
-'use client';
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 
-import { useAdmin } from './_components/providers/AdminProvider';
-import { TopDashboard } from './_components/dashboard/TopDashboard';
+export default async function HomePage() {
+  const cookieStore = await cookies();
+  const sessionToken = cookieStore.get("session_token")?.value;
 
-// URL: /  トップページ（ダッシュボード）
-export default function DashboardPage() {
-  const admin = useAdmin();
-  return (
-    <TopDashboard
-      currentRole={admin.currentRole}
-      userEmail={admin.userEmail}
-      jobs={admin.jobs}
-      jobSummaries={admin.jobSummaries}
-      accounts={admin.accounts}
-      corpRecords={admin.corpRecords}
-      deptRecords={admin.deptRecords}
-      facilityRecords={admin.facilityRecords}
-      masterItems={admin.masterItems}
-      contactPersons={admin.contactPersons}
-      onNavigate={(page) => admin.navigateTo(page)}
-    />
-  );
+  // 認証状態がない場合は一番最初にログイン画面へ遷移
+  if (!sessionToken) {
+    redirect("/login");
+  }
+
+  // ログイン済みならダッシュボードへ遷移
+  redirect("/dashboard");
 }

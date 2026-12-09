@@ -133,6 +133,10 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
 
   const handleLogout = () => {
     setIsLoggedIn(false);
+    document.cookie = 'session_token=; path=/; max-age=0; SameSite=Lax';
+    document.cookie = 'user_role=; path=/; max-age=0; SameSite=Lax';
+    router.push('/login');
+    router.refresh();
   };
 
   const handleRoleSwitch = (nextRole: Role) => {

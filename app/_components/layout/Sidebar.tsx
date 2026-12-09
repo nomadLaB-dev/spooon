@@ -1,12 +1,10 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Briefcase,
-  ChevronDown,
-  ChevronRight,
   Home,
   LogOut,
   PanelLeftClose,
@@ -47,10 +45,6 @@ export const SidebarFallback = ({ sidebarOpen }: { sidebarOpen: boolean }) => (
 export const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
   const activePage = pageIdFromPath(usePathname());
   const { currentRole, userEmail, handleLogout } = useAdmin();
-  const [openGroups, setOpenGroups] = useState<{ job: boolean; settings: boolean }>({
-    job: true,
-    settings: true,
-  });
 
   const menuGroups: NavGroup[] = useMemo(() => {
     const rawGroups: NavGroup[] = [
@@ -102,41 +96,27 @@ export const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
     return activePage === child.id;
   };
 
-  const toggleGroup = (groupKey: 'job' | 'settings') => {
-    if (!sidebarOpen) {
-      setSidebarOpen(true);
-      setOpenGroups((prev) => ({ ...prev, [groupKey]: true }));
-      return;
-    }
-    setOpenGroups((prev) => ({ ...prev, [groupKey]: !prev[groupKey] }));
+  const handleEmptyAreaClick = () => {
+    setSidebarOpen(!sidebarOpen);
   };
 
   const renderGroup = (group: NavGroup, compact: boolean) => {
-    const isExpanded = sidebarOpen && Boolean(openGroups[group.key]);
     return (
       <div key={group.key} className="rounded bg-[#7A5400]/25 border-2 border-[#FFDB87]">
-        <button
-          type="button"
-          onClick={() => toggleGroup(group.key)}
+        <div
           className={`w-full flex items-center ${
             sidebarOpen
               ? `justify-between px-3 ${compact ? 'py-2' : 'py-2.5'}`
               : `justify-center ${compact ? 'py-2' : 'py-2.5'}`
-          } text-xs font-bold text-white hover:bg-[#7A5400]/40 rounded transition-colors cursor-pointer`}
+          } text-xs font-bold text-white select-none`}
         >
           <span className="flex items-center gap-2 whitespace-nowrap">
             <span className="text-white shrink-0">{group.icon}</span>
             {sidebarOpen && <span className="text-white">{group.label}</span>}
           </span>
-          {sidebarOpen &&
-            (isExpanded ? (
-              <ChevronDown size={15} className="shrink-0 text-white" />
-            ) : (
-              <ChevronRight size={15} className="shrink-0 text-white" />
-            ))}
-        </button>
+        </div>
 
-        {isExpanded && (
+        {sidebarOpen && (
           <ul className="pb-1.5 pt-0.5 space-y-0.5">
             {group.children.map((child) => {
               const active = isChildActive(child);
@@ -144,6 +124,7 @@ export const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
                 <li key={child.id}>
                   <Link
                     href={pathFor(child.id)}
+                    onClick={(e) => e.stopPropagation()}
                     className={`block w-full text-left pl-9 pr-3 ${
                       compact ? 'py-1.5' : 'py-2'
                     } text-xs font-medium whitespace-nowrap transition-colors ${
@@ -165,16 +146,19 @@ export const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
 
   return (
     <aside
+      onClick={handleEmptyAreaClick}
+      title={sidebarOpen ? '空いている場所をクリックで閉じる' : 'クリックでメニューを開く'}
       className={`${
         sidebarOpen ? 'w-64' : 'w-16'
-      } sticky top-0 h-screen shrink-0 bg-[#2E1F00] text-white flex flex-col transition-all duration-150 border-r-2 border-[#FFDB87]`}
+      } cursor-pointer sticky top-0 h-screen shrink-0 bg-[#2E1F00] text-white flex flex-col transition-all duration-150 border-r-2 border-[#FFDB87]`}
     >
       <div className="h-14 px-3.5 border-b-2 border-[#FFDB87] flex items-center justify-between shrink-0">
         {sidebarOpen ? (
           <Link
             href="/"
+            onClick={(e) => e.stopPropagation()}
             title="トップページへ移動"
-            className="flex items-center gap-2 min-w-0 text-left hover:opacity-90 transition-opacity"
+            className="flex items-center gap-2 min-w-0 text-left hover:opacity-90 transition-opacity cursor-pointer"
           >
             <span className="w-7 h-7 rounded bg-[#FFB413] text-white font-black text-sm flex items-center justify-center shrink-0">
               S!
@@ -186,8 +170,9 @@ export const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
         ) : (
           <Link
             href="/"
+            onClick={(e) => e.stopPropagation()}
             title="トップページへ移動"
-            className="w-8 h-8 rounded bg-[#FFB413] text-white font-black text-sm flex items-center justify-center mx-auto hover:bg-[#FFC547] transition-colors"
+            className="w-8 h-8 rounded bg-[#FFB413] text-white font-black text-sm flex items-center justify-center mx-auto hover:bg-[#FFC547] transition-colors cursor-pointer"
           >
             S!
           </Link>
@@ -195,7 +180,10 @@ export const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
         {sidebarOpen && (
           <button
             type="button"
-            onClick={() => setSidebarOpen(false)}
+            onClick={(e) => {
+              e.stopPropagation();
+              setSidebarOpen(false);
+            }}
             title="メニューを隠す"
             className="p-1.5 rounded text-white/80 hover:text-white hover:bg-[#7A5400]/50 shrink-0 cursor-pointer"
           >
@@ -208,10 +196,11 @@ export const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
         <div>
           <Link
             href="/"
+            onClick={(e) => e.stopPropagation()}
             title="トップページ"
             className={`w-full flex items-center ${
               sidebarOpen ? 'gap-2 px-3 py-2.5' : 'justify-center py-2.5'
-            } rounded text-xs font-bold transition-colors ${
+            } rounded text-xs font-bold transition-colors cursor-pointer ${
               activePage === 'dashboard'
                 ? 'bg-[#FFB413] text-white shadow-xs'
                 : 'bg-[#7A5400]/35 text-white hover:bg-[#7A5400]/55'
@@ -241,7 +230,10 @@ export const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
             </div>
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleLogout();
+              }}
               className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded border-2 border-[#FFDB87] text-xs font-semibold text-white hover:bg-[#7A5400]/45 whitespace-nowrap transition-colors cursor-pointer"
             >
               <LogOut size={14} className="shrink-0 text-white" />
@@ -258,7 +250,10 @@ export const Sidebar = ({ sidebarOpen, setSidebarOpen }: SidebarProps) => {
             </div>
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleLogout();
+              }}
               title="ログアウト"
               className="p-2 rounded text-white hover:bg-[#7A5400]/45 cursor-pointer"
             >

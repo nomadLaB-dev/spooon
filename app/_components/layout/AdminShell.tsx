@@ -4,7 +4,6 @@ import React, { Suspense, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAdmin } from '../providers/AdminProvider';
 import { ToastBanner } from '../ui/StatusAndToast';
-import { LoginScreen } from './LoginScreen';
 import { RestrictedAccessScreen } from './RestrictedAccessScreen';
 import { Sidebar, SidebarFallback } from './Sidebar';
 import { Header } from './Header';
@@ -27,15 +26,11 @@ const RoleGate = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
-// 全ページ共通の枠（ログイン判定・サイドバー・ヘッダー・権限チェック・通知）
+// 全ページ共通の枠（サイドバー・ヘッダー・権限チェック・通知）
 // URL を読む部品（Sidebar / RoleGate など）は Cache Components の要件により Suspense で囲む
 export const AdminShell = ({ children }: { children: React.ReactNode }) => {
-  const { isLoggedIn, currentRole, setCurrentRole, toastMessage, handleLogin } = useAdmin();
+  const { toastMessage } = useAdmin();
   const [sidebarOpen, setSidebarOpen] = useState(true);
-
-  if (!isLoggedIn) {
-    return <LoginScreen onLogin={handleLogin} role={currentRole} setRole={setCurrentRole} />;
-  }
 
   return (
     <div className="min-h-screen bg-[#ffffff] text-[#363636] flex">

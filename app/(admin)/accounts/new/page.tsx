@@ -1,7 +1,7 @@
 'use client';
 
-import { useAdmin } from '../../_components/providers/AdminProvider';
-import { AccountCreate } from '../../_components/accounts/AccountViews';
+import { useAdmin } from '../../../_components/providers/AdminProvider';
+import { AccountCreate } from '../../../_components/accounts/AccountViews';
 
 // URL: /accounts/new  アカウント作成
 export default function AccountCreatePage() {

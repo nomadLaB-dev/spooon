@@ -1,9 +1,9 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { useAdmin } from '../../_components/providers/AdminProvider';
-import { AccountDetail } from '../../_components/accounts/AccountViews';
-import { ActionButton, SectionCard } from '../../_components/ui/FormControls';
+import { useAdmin } from '../../../_components/providers/AdminProvider';
+import { AccountDetail } from '../../../_components/accounts/AccountViews';
+import { ActionButton, SectionCard } from '../../../_components/ui/FormControls';
 
 // useParams を使うため page.tsx 側で <Suspense> に入れている
 export function AccountDetailView() {
