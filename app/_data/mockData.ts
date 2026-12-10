@@ -124,11 +124,18 @@ export interface JobFormData {
   updatedAt?: string;
 }
 
+export interface SummaryMediaItem {
+  name: string;
+  createdAt: string;
+  updatedAt?: string;
+  deadline: string;
+}
+
 export interface JobSummaryItem {
   id: string;
   status: SummaryStatus;
   jobName: string;
-  mediaList: string[];
+  mediaList: SummaryMediaItem[];
   createdAt: string;
   updatedAt: string;
 }
@@ -655,7 +662,26 @@ export const INITIAL_JOB_SUMMARIES: JobSummaryItem[] = [
     id: 'SUM-001',
     status: '公開中',
     jobName: '介護スタッフ（正社員・夜勤あり）',
-    mediaList: ['Indeed', '求人ボックス', '自社採用サイト'],
+    mediaList: [
+      {
+        name: 'Indeed',
+        createdAt: '2026-10-15',
+        updatedAt: '2026-11-20',
+        deadline: '2026-12-05',
+      },
+      {
+        name: '求人ボックス',
+        createdAt: '2026-10-20',
+        updatedAt: '2026-11-18',
+        deadline: '2026-12-22',
+      },
+      {
+        name: '自社採用サイト',
+        createdAt: '2026-10-15',
+        updatedAt: '2026-11-10',
+        deadline: '2027-01-15',
+      },
+    ],
     createdAt: '2026-10-15',
     updatedAt: '2026-11-20',
   },
@@ -663,7 +689,20 @@ export const INITIAL_JOB_SUMMARIES: JobSummaryItem[] = [
     id: 'SUM-002',
     status: '公開中',
     jobName: '生活相談員（日勤のみ・駅チカ施設）',
-    mediaList: ['Indeed', 'ハローワーク'],
+    mediaList: [
+      {
+        name: 'Indeed',
+        createdAt: '2026-11-02',
+        updatedAt: '2026-11-22',
+        deadline: '2026-12-14',
+      },
+      {
+        name: 'ハローワーク',
+        createdAt: '2026-11-05',
+        updatedAt: '2026-11-19',
+        deadline: '2026-12-25',
+      },
+    ],
     createdAt: '2026-11-02',
     updatedAt: '2026-11-22',
   },
@@ -671,7 +710,14 @@ export const INITIAL_JOB_SUMMARIES: JobSummaryItem[] = [
     id: 'SUM-003',
     status: '停止中',
     jobName: '看護スタッフ（パート・週2日〜）',
-    mediaList: ['求人ボックス'],
+    mediaList: [
+      {
+        name: '求人ボックス',
+        createdAt: '2026-09-10',
+        updatedAt: '2026-11-05',
+        deadline: '2026-12-01',
+      },
+    ],
     createdAt: '2026-09-10',
     updatedAt: '2026-11-05',
   },

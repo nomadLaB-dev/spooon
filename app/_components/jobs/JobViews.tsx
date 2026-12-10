@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Edit, Eye, Plus, Search, Trash2 } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { ArrowLeft, Calendar, Edit, Eye, Plus, Search, Trash2, X } from 'lucide-react';
 import {
   ContactPerson,
   JobFormData,
   JobSummaryItem,
   OverviewData,
+  SummaryMediaItem,
 } from '../../_data/mockData';
 import {
   ActionButton,
@@ -18,30 +19,77 @@ import { ConfirmModal } from '../ui/Modals';
 import { StatusBadge } from '../ui/StatusAndToast';
 import { JobFormView } from './JobFormView';
 
-export interface SummaryMediaInfo {
+type MediaEntry = string | SummaryMediaItem;
+
+interface NormalizedMedia {
   name: string;
   createdAt: string;
   updatedAt: string;
+  deadline: string;
 }
-
-type MediaEntry = string | SummaryMediaInfo;
 
 const normalizeMediaEntry = (
   entry: MediaEntry,
   fallbackCreatedAt: string,
   fallbackUpdatedAt: string
-): SummaryMediaInfo => {
+): NormalizedMedia => {
   if (typeof entry === 'string') {
     return {
       name: entry,
       createdAt: fallbackCreatedAt,
       updatedAt: fallbackUpdatedAt,
+      deadline: '',
     };
   }
   return {
     name: entry.name,
     createdAt: entry.createdAt || fallbackCreatedAt,
     updatedAt: entry.updatedAt || fallbackUpdatedAt,
+    deadline: entry.deadline || '',
+  };
+};
+
+// 更新期限 D に対して残り日数（D - 基準日）を算出し、D - 5 以下は赤、D - 15 以下は黄で判定
+const getDeadlineAlertMeta = (deadline?: string) => {
+  if (!deadline) {
+    return {
+      badgeClass: 'bg-white border-[#FFDB87] text-[#363636]',
+      statusText: '期限未設定',
+    };
+  }
+  const target = new Date(`${deadline}T00:00:00`);
+  if (Number.isNaN(target.getTime())) {
+    return {
+      badgeClass: 'bg-white border-[#FFDB87] text-[#363636]',
+      statusText: '期限未設定',
+    };
+  }
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+  if (diffDays <= 5) {
+    return {
+      badgeClass:
+        diffDays < 0
+          ? 'bg-red-200 border-red-600 text-red-950 font-bold'
+          : 'bg-red-100 border-red-500 text-red-900 font-bold',
+      statusText:
+        diffDays < 0 ? `期限超過（${Math.abs(diffDays)}日経過）` : `残り${diffDays}日（期限間近）`,
+    };
+  }
+
+  if (diffDays <= 15) {
+    return {
+      badgeClass: 'bg-amber-100 border-amber-400 text-amber-950 font-semibold',
+      statusText: `残り${diffDays}日（注意）`,
+    };
+  }
+
+  return {
+    badgeClass: 'bg-white border-[#FFDB87] text-[#363636]',
+    statusText: `残り${diffDays}日`,
   };
 };
 
@@ -52,6 +100,8 @@ interface JobListProps {
   onSaveJob: (saved: JobFormData) => void;
   onDeleteJob: (id: string) => void;
   onBack: () => void;
+  viewingJobId?: string | null;
+  setViewingJobId?: (id: string | null) => void;
 }
 
 export const JobList = ({
@@ -61,12 +111,24 @@ export const JobList = ({
   onSaveJob,
   onDeleteJob,
   onBack,
+  viewingJobId,
+  setViewingJobId,
 }: JobListProps) => {
   const [subView, setSubView] = useState<'list' | 'create' | 'edit' | 'view'>('list');
   const [activeJob, setActiveJob] = useState<JobFormData | null>(null);
   const [keyword, setKeyword] = useState('');
   const [appliedKeyword, setAppliedKeyword] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<JobFormData | null>(null);
+
+  useEffect(() => {
+    if (!viewingJobId) return;
+    const target = jobs.find((j) => j.id === viewingJobId);
+    if (target) {
+      setActiveJob(target);
+      setSubView('view');
+    }
+    setViewingJobId?.(null);
+  }, [viewingJobId, jobs, setViewingJobId]);
 
   const filteredJobs = useMemo(() => {
     const q = appliedKeyword.trim().toLowerCase();
@@ -278,18 +340,77 @@ interface JobSummaryProps {
   onToggleSummaryStatus: (id: string) => void;
   onNavigateJobList: () => void;
   onSelectJobDetail?: (row: JobSummaryItem) => void;
+  onUpdateSummaryMedia?: (
+    summaryId: string,
+    mediaName: string,
+    patch: { createdAt?: string; deadline?: string; updatedAt?: string }
+  ) => void;
   onBack: () => void;
 }
 
 export const JobSummary = ({
   summaries,
   onToggleSummaryStatus,
-  onNavigateJobList,
   onSelectJobDetail,
+  onUpdateSummaryMedia,
   onBack,
 }: JobSummaryProps) => {
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('すべて');
+  const [editingSummaryId, setEditingSummaryId] = useState<string | null>(null);
+  const [draftMediaDates, setDraftMediaDates] = useState<
+    Record<string, { createdAt: string; deadline: string }>
+  >({});
+  const [hoveredMedia, setHoveredMedia] = useState<{
+    media: NormalizedMedia;
+    statusText: string;
+    x: number;
+    y: number;
+  } | null>(null);
+
+  const editingSummary = useMemo(
+    () => summaries.find((s) => s.id === editingSummaryId) || null,
+    [summaries, editingSummaryId]
+  );
+
+  const openEditModal = (row: JobSummaryItem) => {
+    setHoveredMedia(null);
+    const rawMedia = (row.mediaList || []) as unknown as MediaEntry[];
+    const initialDrafts: Record<string, { createdAt: string; deadline: string }> = {};
+    rawMedia.forEach((entry) => {
+      const normalized = normalizeMediaEntry(entry, row.createdAt || '', row.updatedAt || '');
+      initialDrafts[normalized.name] = {
+        createdAt: normalized.createdAt,
+        deadline: normalized.deadline,
+      };
+    });
+    setDraftMediaDates(initialDrafts);
+    setEditingSummaryId(row.id);
+  };
+
+  const handleSaveModal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSummary) return;
+
+    const rawMedia = (editingSummary.mediaList || []) as unknown as MediaEntry[];
+    rawMedia.forEach((entry) => {
+      const normalized = normalizeMediaEntry(
+        entry,
+        editingSummary.createdAt || '',
+        editingSummary.updatedAt || ''
+      );
+      const draft = draftMediaDates[normalized.name];
+      if (!draft) return;
+      if (draft.createdAt !== normalized.createdAt || draft.deadline !== normalized.deadline) {
+        onUpdateSummaryMedia?.(editingSummary.id, normalized.name, {
+          createdAt: draft.createdAt,
+          deadline: draft.deadline,
+        });
+      }
+    });
+
+    setEditingSummaryId(null);
+  };
 
   const filteredRows = useMemo(() => {
     const q = keyword.trim().toLowerCase();
@@ -319,7 +440,7 @@ export const JobSummary = ({
 
       <SectionCard
         title="求人媒体掲載状況"
-        subtitle="求人ごとの掲載媒体一覧と公開状況を確認できます。"
+        subtitle="求人ごとの掲載媒体一覧と公開状況を確認できます。行クリックで求人詳細、編集ボタンから公開状態や媒体の日付を設定できます。"
       >
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
           <div className="md:col-span-2">
@@ -334,6 +455,17 @@ export const JobSummary = ({
             onChange={(e) => setStatusFilter(e.target.value)}
             options={['すべて', '公開中', '停止中']}
           />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 text-xs text-[#363636] mb-3">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block w-3.5 h-3.5 rounded bg-amber-100 border border-amber-400" />
+            更新期限まで15日以内（黄アラート）
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block w-3.5 h-3.5 rounded bg-red-200 border border-red-600" />
+            更新期限まで5日以内・期限超過（赤アラート）
+          </span>
         </div>
 
         <div className="overflow-x-auto border-2 border-[#FFDB87] rounded">
@@ -380,39 +512,41 @@ export const JobSummary = ({
                       <td className="px-4 py-3 font-medium text-[#363636]">{row.jobName}</td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1.5">
-                          {sortedMedia.map((media) => (
-                            <span
-                              key={media.name}
-                              title={`作成日: ${media.createdAt} / 更新日: ${media.updatedAt}`}
-                              className="relative group px-2 py-0.5 rounded bg-white border-2 border-[#FFDB87] text-xs font-medium text-[#363636] cursor-default"
-                            >
-                              {media.name}
-                              <span className="pointer-events-none hidden group-hover:block absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 w-max px-2.5 py-1.5 rounded bg-[#2E1F00] text-white text-[11px] leading-snug shadow-md z-30 whitespace-nowrap">
-                                作成日: {media.createdAt}
-                                <br />
-                                更新日: {media.updatedAt}
+                          {sortedMedia.map((media) => {
+                            const alertMeta = getDeadlineAlertMeta(media.deadline);
+                            return (
+                              <span
+                                key={media.name}
+                                onMouseEnter={(e) => {
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  setHoveredMedia({
+                                    media,
+                                    statusText: alertMeta.statusText,
+                                    x: rect.left + rect.width / 2,
+                                    y: rect.top,
+                                  });
+                                }}
+                                onMouseLeave={() => setHoveredMedia(null)}
+                                className={`px-2.5 py-1 rounded border-2 text-xs ${alertMeta.badgeClass}`}
+                              >
+                                {media.name}
                               </span>
-                            </span>
-                          ))}
+                            );
+                          })}
                         </div>
                       </td>
                       <td
                         className="px-4 py-3 whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="flex items-center gap-2">
-                          <ActionButton size="sm" variant="outline" onClick={onNavigateJobList}>
-                            <Edit size={13} className="mr-1" />
-                            編集
-                          </ActionButton>
-                          <ActionButton
-                            size="sm"
-                            variant={row.status === '公開中' ? 'danger' : 'secondary'}
-                            onClick={() => onToggleSummaryStatus(row.id)}
-                          >
-                            {row.status === '公開中' ? '停止' : '公開'}
-                          </ActionButton>
-                        </div>
+                        <ActionButton
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openEditModal(row)}
+                        >
+                          <Edit size={13} className="mr-1" />
+                          編集
+                        </ActionButton>
                       </td>
                     </tr>
                   );
@@ -422,6 +556,155 @@ export const JobSummary = ({
           </table>
         </div>
       </SectionCard>
+
+      {hoveredMedia && (
+        <div
+          style={{
+            left: hoveredMedia.x,
+            top: hoveredMedia.y - 8,
+          }}
+          className="fixed z-50 pointer-events-none -translate-x-1/2 -translate-y-full w-max px-2.5 py-1.5 rounded bg-[#2E1F00] text-white text-[11px] leading-snug shadow-lg whitespace-nowrap text-left"
+        >
+          作成日: {hoveredMedia.media.createdAt || '-'}
+          <br />
+          更新日: {hoveredMedia.media.updatedAt || '-'}
+          <br />
+          更新期限: {hoveredMedia.media.deadline || '未設定'}（{hoveredMedia.statusText}）
+        </div>
+      )}
+
+      {editingSummary && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setEditingSummaryId(null)}
+        >
+          <div
+            className="w-full max-w-2xl rounded-lg border-2 border-[#FFB413] bg-white shadow-xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-3.5 bg-[#FFFDF7] border-b-2 border-[#FFDB87]">
+              <div className="flex items-center gap-2">
+                <Calendar size={17} className="text-[#C78800]" />
+                <h2 className="text-base font-bold text-[#2E1F00]">
+                  求人サマリ編集：{editingSummary.jobName}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingSummaryId(null)}
+                className="p-1 rounded text-[#7A5400] hover:bg-[#FFDB87]/30 cursor-pointer"
+                title="閉じる"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveModal} className="p-5 space-y-5 max-h-[80vh] overflow-y-auto">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded border-2 border-[#FFDB87] bg-[#FFFDF7]">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-xs font-bold text-[#2E1F00]">公開ステータス</span>
+                  <StatusBadge status={editingSummary.status} />
+                </div>
+                <ActionButton
+                  type="button"
+                  size="sm"
+                  variant={editingSummary.status === '公開中' ? 'danger' : 'secondary'}
+                  onClick={() => onToggleSummaryStatus(editingSummary.id)}
+                >
+                  {editingSummary.status === '公開中' ? '停止にする' : '公開にする'}
+                </ActionButton>
+              </div>
+
+              <div className="space-y-3">
+                <h3 className="text-sm font-bold text-[#2E1F00]">掲載媒体の日付設定</h3>
+                {((editingSummary.mediaList || []) as unknown as MediaEntry[]).map((entry) => {
+                  const normalized = normalizeMediaEntry(
+                    entry,
+                    editingSummary.createdAt || '',
+                    editingSummary.updatedAt || ''
+                  );
+                  const draft = draftMediaDates[normalized.name] || {
+                    createdAt: normalized.createdAt,
+                    deadline: normalized.deadline,
+                  };
+                  const alertMeta = getDeadlineAlertMeta(draft.deadline);
+
+                  return (
+                    <div
+                      key={normalized.name}
+                      className="p-3.5 rounded border-2 border-[#FFDB87] bg-white space-y-2.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-[#2E1F00]">{normalized.name}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded border text-[11px] ${alertMeta.badgeClass}`}
+                        >
+                          {alertMeta.statusText}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-bold text-[#2E1F00] mb-1">
+                            作成日
+                          </label>
+                          <input
+                            type="date"
+                            value={draft.createdAt}
+                            onChange={(e) =>
+                              setDraftMediaDates((prev) => ({
+                                ...prev,
+                                [normalized.name]: {
+                                  ...draft,
+                                  createdAt: e.target.value,
+                                },
+                              }))
+                            }
+                            className="w-full px-3 py-1.5 text-xs rounded border-2 border-[#FFDB87] bg-white text-[#363636]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-[#2E1F00] mb-1">
+                            更新期限（D）
+                          </label>
+                          <input
+                            type="date"
+                            value={draft.deadline}
+                            onChange={(e) =>
+                              setDraftMediaDates((prev) => ({
+                                ...prev,
+                                [normalized.name]: {
+                                  ...draft,
+                                  deadline: e.target.value,
+                                },
+                              }))
+                            }
+                            className="w-full px-3 py-1.5 text-xs rounded border-2 border-[#FFDB87] bg-white text-[#363636]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#FFDB87]">
+                <ActionButton
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setEditingSummaryId(null)}
+                >
+                  キャンセル
+                </ActionButton>
+                <ActionButton type="submit" size="sm">
+                  保存
+                </ActionButton>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
