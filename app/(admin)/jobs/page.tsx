@@ -14,6 +14,8 @@ export default function JobListPage() {
       onSaveJob={admin.handleSaveJob}
       onDeleteJob={admin.handleDeleteJob}
       onBack={admin.handleBack}
+      viewingJobId={admin.viewingJobId}
+      setViewingJobId={admin.setViewingJobId}
     />
   );
 }
