@@ -28,7 +28,6 @@ import {
 import { BASIC_META, OVERVIEW_CONFIG } from '../master/EntityMasterBundle';
 import { isPageAllowedForRole, pageIdFromPath, pathFor } from '../../_lib/routes';
 
-// アプリ全体で共有する状態（ログイン情報・モックデータ）と更新処理
 interface AdminContextValue {
   isLoggedIn: boolean;
   userEmail: string;
@@ -56,6 +55,11 @@ interface AdminContextValue {
   handleLogout: () => void;
   handleRoleSwitch: (role: Role) => void;
   handleOpenJobDetailBySummary: (summary: JobSummaryItem) => void;
+  handleUpdateSummaryMedia: (
+    summaryId: string,
+    mediaName: string,
+    patch: { createdAt?: string; deadline?: string; updatedAt?: string }
+  ) => void;
 
   handleToggleAccountStatus: (id: string) => void;
   handleCreateAccount: (newAcc: Omit<Account, 'id'>) => void;
@@ -146,7 +150,6 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
   const handleRoleSwitch = (nextRole: Role) => {
     setCurrentRole(nextRole);
     showToast(`ロールを「${nextRole}」に切り替えました。`);
-    // usePathname は Suspense 外で使うとプリレンダリングを止めるため、イベント時に URL を読む
     if (!isPageAllowedForRole(pageIdFromPath(window.location.pathname), nextRole)) {
       router.replace('/');
     }
@@ -163,6 +166,34 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
 
     setViewingJobId(matchedJob?.id ?? summary.id);
     navigateTo('jobList');
+  };
+
+  const handleUpdateSummaryMedia = (
+    summaryId: string,
+    mediaName: string,
+    patch: { createdAt?: string; deadline?: string; updatedAt?: string }
+  ) => {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    setJobSummaries((prev) =>
+      prev.map((summary) => {
+        if (summary.id !== summaryId) return summary;
+        const nextMediaList = (summary.mediaList || []).map((m) =>
+          m.name === mediaName
+            ? {
+                ...m,
+                ...patch,
+                updatedAt: patch.updatedAt ?? todayStr,
+              }
+            : m
+        );
+        return {
+          ...summary,
+          mediaList: nextMediaList,
+          updatedAt: todayStr,
+        };
+      })
+    );
+    showToast(`「${mediaName}」の作成日・更新期限を更新しました。`);
   };
 
   const handleToggleAccountStatus = (id: string) => {
@@ -298,6 +329,7 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
     handleLogout,
     handleRoleSwitch,
     handleOpenJobDetailBySummary,
+    handleUpdateSummaryMedia,
     handleToggleAccountStatus,
     handleCreateAccount,
     handleUpdateAccount,
