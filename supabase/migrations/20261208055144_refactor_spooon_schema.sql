@@ -24,8 +24,6 @@ END$$;
 
 -- -----------------------------------------------------------------------------
 -- 2. job_summary_boards / job_summaries
---    - job_summary_boards から job_summary_id を削除（関連するFK・UNIQUE制約含む）
---    - job_summaries テーブルを削除
 -- -----------------------------------------------------------------------------
 ALTER TABLE public.job_summary_boards
   DROP COLUMN IF EXISTS job_summary_id CASCADE;
@@ -34,7 +32,6 @@ DROP TABLE IF EXISTS public.job_summaries CASCADE;
 
 -- -----------------------------------------------------------------------------
 -- 3. Drop code column from all tables that have it
---    (companies, divisions, facilities, contact_persons, accounts, job_postings)
 -- -----------------------------------------------------------------------------
 ALTER TABLE public.companies
   DROP COLUMN IF EXISTS code;
@@ -56,7 +53,6 @@ ALTER TABLE public.job_postings
 
 -- -----------------------------------------------------------------------------
 -- 4. companies: detach overview columns to company_overview_sections
---    - 既存データがあれば company_overview_sections へ退避したうえでカラム削除
 -- -----------------------------------------------------------------------------
 INSERT INTO public.company_overview_sections (company_id, title, body, status)
 SELECT
@@ -84,8 +80,6 @@ CREATE INDEX IF NOT EXISTS idx_company_overview_sections_company_id
 
 -- -----------------------------------------------------------------------------
 -- 5. contact_persons
---    - division_id, facility_id, dept_name, facility_name を NULL 可に設定
---    - contact_info_lines を JSONB から TEXT に変更
 -- -----------------------------------------------------------------------------
 ALTER TABLE public.contact_persons
   ALTER COLUMN division_id DROP NOT NULL,
@@ -94,28 +88,26 @@ ALTER TABLE public.contact_persons
   ALTER COLUMN facility_name DROP NOT NULL;
 
 ALTER TABLE public.contact_persons
-  ALTER COLUMN contact_info_lines DROP DEFAULT;
+  ADD COLUMN contact_info_lines_tmp TEXT NOT NULL DEFAULT '';
+
+UPDATE public.contact_persons
+SET contact_info_lines_tmp = CASE
+  WHEN jsonb_typeof(contact_info_lines) = 'array' THEN (
+    SELECT COALESCE(string_agg(elem, E'\n'), '')
+    FROM jsonb_array_elements_text(contact_info_lines) AS elem
+  )
+  WHEN jsonb_typeof(contact_info_lines) = 'string' THEN contact_info_lines #>> '{}'
+  ELSE COALESCE(contact_info_lines::TEXT, '')
+END;
 
 ALTER TABLE public.contact_persons
-  ALTER COLUMN contact_info_lines TYPE TEXT
-  USING (
-    CASE
-      WHEN contact_info_lines IS NULL THEN NULL
-      WHEN jsonb_typeof(contact_info_lines) = 'array' THEN (
-        SELECT COALESCE(string_agg(elem, E'\n'), '')
-        FROM jsonb_array_elements_text(contact_info_lines) AS elem
-      )
-      WHEN jsonb_typeof(contact_info_lines) = 'string' THEN contact_info_lines #>> '{}'
-      ELSE contact_info_lines::TEXT
-    END
-  );
+  DROP COLUMN contact_info_lines;
 
 ALTER TABLE public.contact_persons
-  ALTER COLUMN contact_info_lines SET DEFAULT '';
+  RENAME COLUMN contact_info_lines_tmp TO contact_info_lines;
 
 -- -----------------------------------------------------------------------------
 -- 6. accounts
---    - office_name, facility_name, facility_id を削除
 -- -----------------------------------------------------------------------------
 DROP INDEX IF EXISTS public.idx_accounts_facility_id;
 
@@ -126,8 +118,6 @@ ALTER TABLE public.accounts
 
 -- -----------------------------------------------------------------------------
 -- 7. job_postings
---    - photo_name, photo_url を削除
---    - age_limit_reason を TEXT から public.age_limit_reason ENUM に変更
 -- -----------------------------------------------------------------------------
 ALTER TABLE public.job_postings
   DROP COLUMN IF EXISTS photo_name,
