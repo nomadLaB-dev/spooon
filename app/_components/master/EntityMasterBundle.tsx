@@ -182,7 +182,7 @@ export const EntityMasterBundle = ({
     }
     return (
       overviewItems.find((ov) => ov.title.includes(rec.name)) ||
-      overviewItems[0] || { title: '', body: '' }
+      { title: '', body: '' }
     );
   };
 
@@ -226,14 +226,7 @@ export const EntityMasterBundle = ({
     };
     onSaveRecord(type, saved);
 
-    if (isCorporateIntegrated && (form.overviewTitle?.trim() || form.overviewBody?.trim())) {
-      onSaveOverviewItem('company', {
-        id: `OV-COMP-${recordId}`,
-        title: form.overviewTitle?.trim() || `会社概要（${form.name.trim()}）`,
-        body: form.overviewBody || '',
-        updatedAt: '2026-12-02',
-      });
-    }
+    
 
     setMode('list');
   };
