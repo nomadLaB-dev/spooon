@@ -390,6 +390,33 @@ const toDbJobPayload = (job: JobFormData) => ({
   facility_overview_id: toNullableUuid(job.facilityOverviewId),
 });
 
+const toContactPerson = (
+  r: {
+    id: string;
+    corp_name: string;
+    dept_name: string | null;
+    facility_name: string | null;
+    contact_info_lines: string;
+  },
+  index: number
+): ContactPerson => ({
+  id: r.id,
+  code: `PIC-${String(index + 1).padStart(3, '0')}`,
+  corpName: r.corp_name,
+  deptName: r.dept_name ?? '',
+  facilityName: r.facility_name ?? '',
+  contactInfoLines: r.contact_info_lines
+    ? r.contact_info_lines.split('\n').filter((line) => line.trim() !== '')
+    : [],
+});
+
+const toDbContactPayload = (item: ContactPerson) => ({
+  corp_name: item.corpName,
+  dept_name: item.deptName || null,
+  facility_name: item.facilityName || null,
+  contact_info_lines: item.contactInfoLines.join('\n'),
+});
+
 export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
 
@@ -527,11 +554,28 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
     setJobs((data || []).map((r) => toJobFormData(r as Record<string, unknown>)));
   };
 
+  // ローカルDBから担当者マスタを読み込む
+  const fetchContactPersons = async () => {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('contact_persons')
+      .select('id, corp_name, dept_name, facility_name, contact_info_lines')
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      console.error('担当者マスタ取得エラー:', error);
+      return;
+    }
+
+    setContactPersons((data || []).map((r, index) => toContactPerson(r, index)));
+  };
+
   useEffect(() => {
     fetchMasterItems();
     fetchBasicEntities();
     fetchOverviewData();
     fetchJobs();
+    fetchContactPersons();
   }, []);
 
   const showToast = (msg: string) => {
@@ -792,9 +836,64 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
     showToast('マスタ情報をDBに保存しました。');
   };
 
-  const handleUpdateContactPersons = (nextList: ContactPerson[]) => {
-    setContactPersons(nextList);
-    showToast('担当者マスタを更新しました。');
+  const handleUpdateContactPersons = async (nextList: ContactPerson[]) => {
+    const supabase = createClient();
+    const prevMap = new Map(contactPersons.map((p) => [p.id, p]));
+    const nextIds = new Set(nextList.map((p) => p.id));
+
+    // 1. 削除された担当者をDBから削除
+    const deleteIds = contactPersons
+      .filter((p) => UUID_REGEX.test(p.id) && !nextIds.has(p.id))
+      .map((p) => p.id);
+
+    if (deleteIds.length > 0) {
+      const { error } = await supabase
+        .from('contact_persons')
+        .delete()
+        .in('id', deleteIds);
+      if (error) {
+        showToast(`担当者の削除に失敗しました: ${error.message}`);
+        return;
+      }
+    }
+
+    // 2. 新規追加・更新をDBに反映
+    for (const item of nextList) {
+      const payload = toDbContactPayload(item);
+
+      if (UUID_REGEX.test(item.id) && prevMap.has(item.id)) {
+        const prev = prevMap.get(item.id)!;
+        const isChanged =
+          prev.corpName !== item.corpName ||
+          prev.deptName !== item.deptName ||
+          prev.facilityName !== item.facilityName ||
+          prev.contactInfoLines.join('\n') !== item.contactInfoLines.join('\n');
+
+        if (isChanged) {
+          const { error } = await supabase
+            .from('contact_persons')
+            .update(payload)
+            .eq('id', item.id);
+          if (error) {
+            showToast(`担当者の更新に失敗しました: ${error.message}`);
+            return;
+          }
+        }
+      } else {
+        const { error } = await supabase.from('contact_persons').insert(payload);
+        if (error) {
+          showToast(`担当者の登録に失敗しました: ${error.message}`);
+          return;
+        }
+      }
+    }
+
+    await fetchContactPersons();
+    if (deleteIds.length > 0) {
+      showToast('担当者をDBから削除しました。');
+    } else {
+      showToast('担当者マスタをDBに保存しました。');
+    }
   };
 
   const handleSaveOverviewItem = async (
