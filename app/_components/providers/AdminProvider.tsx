@@ -27,6 +27,7 @@ import {
 } from '../../_data/mockData';
 import { BASIC_META, OVERVIEW_CONFIG } from '../master/EntityMasterBundle';
 import { isPageAllowedForRole, pageIdFromPath, pathFor } from '../../_lib/routes';
+import { createClient } from '../../_lib/supabase/client';
 
 interface AdminContextValue {
   isLoggedIn: boolean;
@@ -83,6 +84,339 @@ export const useAdmin = () => {
   return ctx;
 };
 
+const MASTER_TABLE_MAP = {
+  employment: 'employment_types',
+  jobType: 'job_types',
+  media: 'job_boards',
+} as const;
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const toUiMasterStatus = (status: string): '使用中' | '停止中' =>
+  status === 'active' ? '使用中' : '停止中';
+
+const toDbMasterStatus = (status: '使用中' | '停止中'): 'active' | 'inactive' =>
+  status === '使用中' ? 'active' : 'inactive';
+
+const BASIC_TABLE_MAP = {
+  corporate: 'companies',
+  department: 'divisions',
+  facility: 'facilities',
+} as const;
+
+const toBasicEntityRecord = (r: {
+  id: string;
+  name: string;
+  name_kana: string | null;
+  postal_code: string | null;
+  address: string | null;
+  tel: string | null;
+  fax: string | null;
+  email: string | null;
+  representative_name: string | null;
+  representative_name_kana: string | null;
+  representative_position: string | null;
+  established_date: string | null;
+  corporate_number?: string | null;
+  invoice_number?: string | null;
+  url: string | null;
+  remarks: string | null;
+  created_at: string;
+  updated_at: string;
+}): BasicEntityRecord => ({
+  id: r.id,
+  name: r.name,
+  kana: r.name_kana ?? '',
+  postalCode: r.postal_code ?? '',
+  address: r.address ?? '',
+  phone: r.tel ?? '',
+  fax: r.fax ?? '',
+  email: r.email ?? '',
+  representativeName: r.representative_name ?? '',
+  representativeKana: r.representative_name_kana ?? '',
+  representativeTitle: r.representative_position ?? '',
+  establishedDate: r.established_date ?? '',
+  corporateNumber: r.corporate_number ?? '',
+  invoiceNumber: r.invoice_number ?? '',
+  websiteUrl: r.url ?? '',
+  overviewTitle: '',
+  overviewBody: '',
+  remarks: r.remarks ?? '',
+  createdAt: r.created_at.slice(0, 10),
+  updatedAt: r.updated_at.slice(0, 10),
+});
+
+const toDbBasicPayload = (type: EntityType, record: BasicEntityRecord) => {
+  const base = {
+    name: record.name,
+    name_kana: record.kana || null,
+    postal_code: record.postalCode || null,
+    address: record.address || null,
+    tel: record.phone || null,
+    fax: record.fax || null,
+    email: record.email || null,
+    representative_name: record.representativeName || null,
+    representative_name_kana: record.representativeKana || null,
+    representative_position: record.representativeTitle || null,
+    established_date: record.establishedDate || null,
+    url: record.websiteUrl || null,
+    remarks: record.remarks || null,
+  };
+
+  if (type === 'corporate') {
+    return {
+      ...base,
+      corporate_number: record.corporateNumber || null,
+      invoice_number: record.invoiceNumber || null,
+    };
+  }
+  return base;
+};
+
+const OVERVIEW_TABLE_MAP = {
+  company: 'company_overview_sections',
+  division: 'division_overview_sections',
+  facility: 'facility_overview_sections',
+} as const;
+
+const toOverviewItem = (r: {
+  id: string;
+  title: string;
+  body: string;
+  updated_at: string;
+}) => ({
+  id: r.id,
+  title: r.title,
+  body: r.body,
+  updatedAt: r.updated_at.slice(0, 10),
+});
+
+const toNullableNumber = (v?: string): number | null => {
+  if (!v || !v.trim()) return null;
+  const n = Number(v.replace(/,/g, ''));
+  return Number.isNaN(n) ? null : n;
+};
+
+const toNullableUuid = (v?: string): string | null =>
+  v && UUID_REGEX.test(v) ? v : null;
+
+const PUBLISH_TO_UI: Record<string, JobFormData['publishStatus']> = {
+  published: '公開',
+  unpublished: '未公開',
+  draft: '未公開',
+  in_review: '未公開',
+};
+
+const PUBLISH_TO_DB: Record<string, 'published' | 'unpublished' | 'draft' | 'in_review'> = {
+  公開: 'published',
+  未公開: 'unpublished',
+  published: 'published',
+  unpublished: 'unpublished',
+  draft: 'draft',
+  in_review: 'in_review',
+};
+
+const SALARY_TO_UI: Record<string, string> = {
+  monthly: '月給',
+  daily: '日給',
+  hourly: '時給',
+  yearly: '年俸',
+};
+
+const SALARY_TO_DB: Record<string, 'monthly' | 'daily' | 'hourly' | 'yearly'> = {
+  月給: 'monthly',
+  日給: 'daily',
+  時給: 'hourly',
+  年俸: 'yearly',
+  monthly: 'monthly',
+  daily: 'daily',
+  hourly: 'hourly',
+  yearly: 'yearly',
+};
+
+type DbAgeLimitReason =
+  | 'retirement_age_cap'
+  | 'legal_requirement'
+  | 'career_formation'
+  | 'skill_transfer'
+  | 'artistic_authenticity'
+  | 'senior_employment_promotion';
+
+const AGE_REASON_TO_UI: Record<DbAgeLimitReason, string> = {
+  retirement_age_cap: '定年年齢を上限とするため（省令1号）',
+  legal_requirement: '労働基準法等法令の規定による年齢制限（省令2号）',
+  career_formation: '長期勤続によるキャリア形成を図るため（省令3号のイ）',
+  skill_transfer: '技能・ノウハウの継承の観点から（省令3号のロ）',
+  artistic_authenticity: '芸術・芸能の分野における表現の真実性（省令3号のハ）',
+  senior_employment_promotion: '高年齢者等の雇用の促進のため（省令3号のニ）',
+};
+
+const toDbAgeLimitReason = (enabled: string, reason: string): DbAgeLimitReason | null => {
+  const isLimited = enabled === 'あり' || enabled === 'limited';
+  if (!isLimited) return null;
+
+  if (reason in AGE_REASON_TO_UI) return reason as DbAgeLimitReason;
+  if (reason.includes('法令') || reason.includes('労働基準') || reason.includes('2号')) {
+    return 'legal_requirement';
+  }
+  if (reason.includes('キャリア') || reason.includes('長期勤続') || reason.includes('3号のイ')) {
+    return 'career_formation';
+  }
+  if (reason.includes('技能') || reason.includes('継承') || reason.includes('3号のロ')) {
+    return 'skill_transfer';
+  }
+  if (reason.includes('芸術') || reason.includes('芸能') || reason.includes('3号のハ')) {
+    return 'artistic_authenticity';
+  }
+  if (reason.includes('高年齢') || reason.includes('シニア') || reason.includes('3号のニ')) {
+    return 'senior_employment_promotion';
+  }
+  return 'retirement_age_cap';
+};
+
+const toJobFormData = (r: Record<string, unknown>): JobFormData => {
+  const s = (k: string) => (r[k] != null ? String(r[k]) : '');
+  const imgs = Array.isArray(r.images) ? r.images : [];
+  return {
+    id: s('id'),
+    title: s('title'),
+    detail: s('detail'),
+    publishStatus: PUBLISH_TO_UI[s('publish_status')] ?? '未公開',
+    recruitmentBackground: s('recruitment_background'),
+    requiredQualifications: s('required_qualifications'),
+    education: s('education'),
+    welfareSelect: s('welfare_select'),
+    welfareText: s('welfare_text'),
+    socialInsurance: s('social_insurance'),
+    commutingMethod: s('commuting_method'),
+    salaryType: SALARY_TO_UI[s('salary_type')] ?? '月給',
+    baseSalaryMax: s('base_salary_max'),
+    baseSalaryMin: s('base_salary_min'),
+    treatmentImprovementMax: s('treatment_improvement_max'),
+    treatmentImprovementMin: s('treatment_improvement_min'),
+    qualificationAllowanceMax: s('qualification_allowance_max'),
+    qualificationAllowanceMin: s('qualification_allowance_min'),
+    businessAllowanceMax: s('business_allowance_max'),
+    businessAllowanceMin: s('business_allowance_min'),
+    adjustmentAllowanceMax: s('adjustment_allowance_max'),
+    adjustmentAllowanceMin: s('adjustment_allowance_min'),
+    standbyAllowanceMax: s('standby_allowance_max'),
+    standbyAllowanceMin: s('standby_allowance_min'),
+    visitAllowanceMax: s('visit_allowance_max'),
+    visitAllowanceMin: s('visit_allowance_min'),
+    nightShiftAllowanceMax: s('night_shift_allowance_max'),
+    nightShiftAllowanceMin: s('night_shift_allowance_min'),
+    bonusMax: s('bonus_max'),
+    bonusMin: s('bonus_min'),
+    salaryRemarks: s('salary_remarks'),
+    workStyle: s('work_style'),
+    workHours: s('work_hours'),
+    holidays: s('holidays'),
+    specialHolidays: s('special_holidays'),
+    trainingSystem: s('training_system'),
+    probationPeriod: s('probation_period'),
+    jobDescription: s('job_description'),
+    requirements: s('requirements'),
+    welcomeRequirements: s('welcome_requirements'),
+    selectionProcess: s('selection_process'),
+    photoName: typeof imgs[0] === 'string' ? imgs[0] : '',
+    ageLimitEnabled: r.age_limit_enabled === 'limited' ? 'あり' : 'なし',
+    ageLimitReason:
+      AGE_REASON_TO_UI[s('age_limit_reason') as DbAgeLimitReason] ?? s('age_limit_reason'),
+    ageMax: s('age_max'),
+    ageMin: s('age_min'),
+    contactPersonId: s('contact_person_id'),
+    companyOverviewId: s('company_overview_id'),
+    divisionOverviewId: s('division_overview_id'),
+    facilityOverviewId: s('facility_overview_id'),
+    createdAt: s('created_at').slice(0, 10),
+    updatedAt: s('updated_at').slice(0, 10),
+  };
+};
+
+const toDbJobPayload = (job: JobFormData) => ({
+  title: job.title || '無題',
+  detail: job.detail || null,
+  publish_status: PUBLISH_TO_DB[job.publishStatus] ?? 'draft',
+  recruitment_background: job.recruitmentBackground || null,
+  required_qualifications: job.requiredQualifications || null,
+  education: job.education || null,
+  welfare_select: job.welfareSelect || null,
+  welfare_text: job.welfareText || null,
+  social_insurance: job.socialInsurance || null,
+  commuting_method: job.commutingMethod || null,
+  salary_type: SALARY_TO_DB[job.salaryType] ?? 'monthly',
+  base_salary_max: toNullableNumber(job.baseSalaryMax),
+  base_salary_min: toNullableNumber(job.baseSalaryMin),
+  treatment_improvement_max: toNullableNumber(job.treatmentImprovementMax),
+  treatment_improvement_min: toNullableNumber(job.treatmentImprovementMin),
+  qualification_allowance_max: toNullableNumber(job.qualificationAllowanceMax),
+  qualification_allowance_min: toNullableNumber(job.qualificationAllowanceMin),
+  business_allowance_max: toNullableNumber(job.businessAllowanceMax),
+  business_allowance_min: toNullableNumber(job.businessAllowanceMin),
+  adjustment_allowance_max: toNullableNumber(job.adjustmentAllowanceMax),
+  adjustment_allowance_min: toNullableNumber(job.adjustmentAllowanceMin),
+  standby_allowance_max: toNullableNumber(job.standbyAllowanceMax),
+  standby_allowance_min: toNullableNumber(job.standbyAllowanceMin),
+  visit_allowance_max: toNullableNumber(job.visitAllowanceMax),
+  visit_allowance_min: toNullableNumber(job.visitAllowanceMin),
+  night_shift_allowance_max: toNullableNumber(job.nightShiftAllowanceMax),
+  night_shift_allowance_min: toNullableNumber(job.nightShiftAllowanceMin),
+  bonus_max: toNullableNumber(job.bonusMax),
+  bonus_min: toNullableNumber(job.bonusMin),
+  salary_remarks: job.salaryRemarks || null,
+  work_style: job.workStyle || null,
+  work_hours: job.workHours || null,
+  holidays: job.holidays || null,
+  special_holidays: job.specialHolidays || null,
+  training_system: job.trainingSystem || null,
+  probation_period: job.probationPeriod || null,
+  job_description: job.jobDescription || null,
+  requirements: job.requirements || null,
+  welcome_requirements: job.welcomeRequirements || null,
+  selection_process: job.selectionProcess || null,
+  images: job.photoName ? [job.photoName] : [],
+  age_limit_enabled:
+    job.ageLimitEnabled === 'あり' || job.ageLimitEnabled === 'limited'
+      ? ('limited' as const)
+      : ('none' as const),
+  age_limit_reason: toDbAgeLimitReason(job.ageLimitEnabled, job.ageLimitReason),
+  age_max: toNullableNumber(job.ageMax),
+  age_min: toNullableNumber(job.ageMin),
+  contact_person_id: toNullableUuid(job.contactPersonId),
+  company_overview_id: toNullableUuid(job.companyOverviewId),
+  division_overview_id: toNullableUuid(job.divisionOverviewId),
+  facility_overview_id: toNullableUuid(job.facilityOverviewId),
+});
+
+const toContactPerson = (
+  r: {
+    id: string;
+    corp_name: string;
+    dept_name: string | null;
+    facility_name: string | null;
+    contact_info_lines: string;
+  },
+  index: number
+): ContactPerson => ({
+  id: r.id,
+  code: `PIC-${String(index + 1).padStart(3, '0')}`,
+  corpName: r.corp_name,
+  deptName: r.dept_name ?? '',
+  facilityName: r.facility_name ?? '',
+  contactInfoLines: r.contact_info_lines
+    ? r.contact_info_lines.split('\n').filter((line) => line.trim() !== '')
+    : [],
+});
+
+const toDbContactPayload = (item: ContactPerson) => ({
+  corp_name: item.corpName,
+  dept_name: item.deptName || null,
+  facility_name: item.facilityName || null,
+  contact_info_lines: item.contactInfoLines.join('\n'),
+});
+
 export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
 
@@ -104,6 +438,145 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
   const [jobs, setJobs] = useState<JobFormData[]>(INITIAL_JOBS);
   const [jobSummaries, setJobSummaries] = useState<JobSummaryItem[]>(INITIAL_JOB_SUMMARIES);
   const [viewingJobId, setViewingJobId] = useState<string | null>(null);
+
+  // ローカルDBからマスタ3種（雇用形態・職種・求人媒体）を読み込む
+  const fetchMasterItems = async () => {
+    const supabase = createClient();
+    const [empRes, jobTypeRes, mediaRes] = await Promise.all([
+      supabase.from('employment_types').select('*').order('sort_order', { ascending: true }),
+      supabase.from('job_types').select('*').order('sort_order', { ascending: true }),
+      supabase.from('job_boards').select('*').order('sort_order', { ascending: true }),
+    ]);
+
+    if (empRes.error || jobTypeRes.error || mediaRes.error) {
+      console.error('マスタ取得エラー:', empRes.error || jobTypeRes.error || mediaRes.error);
+      return;
+    }
+
+    setMasterItems({
+      employment: (empRes.data || []).map((r) => ({
+        id: r.id,
+        name: r.name,
+        status: toUiMasterStatus(r.status),
+        order: r.sort_order,
+      })),
+      jobType: (jobTypeRes.data || []).map((r) => ({
+        id: r.id,
+        name: r.name,
+        status: toUiMasterStatus(r.status),
+        order: r.sort_order,
+      })),
+      media: (mediaRes.data || []).map((r) => ({
+        id: r.id,
+        name: r.name,
+        status: toUiMasterStatus(r.status),
+        order: r.sort_order,
+      })),
+    });
+  };
+
+  // ローカルDBから法人・事業部・施設を読み込む（法人は会社概要も紐づける）
+  const fetchBasicEntities = async () => {
+    const supabase = createClient();
+    const [corpRes, deptRes, facilityRes, corpOvRes] = await Promise.all([
+      supabase.from('companies').select('*').order('created_at', { ascending: true }),
+      supabase.from('divisions').select('*').order('created_at', { ascending: true }),
+      supabase.from('facilities').select('*').order('created_at', { ascending: true }),
+      supabase.from('company_overview_sections').select('*').order('created_at', { ascending: true }),
+    ]);
+
+    if (corpRes.error || deptRes.error || facilityRes.error || corpOvRes.error) {
+      console.error(
+        '基本情報取得エラー:',
+        corpRes.error || deptRes.error || facilityRes.error || corpOvRes.error
+      );
+      return;
+    }
+
+    const overviewByCompanyId = new Map(
+      (corpOvRes.data || [])
+        .filter((ov) => ov.company_id)
+        .map((ov) => [ov.company_id as string, ov])
+    );
+
+    setCorpRecords(
+      (corpRes.data || []).map((r) => {
+        const base = toBasicEntityRecord(r);
+        const ov = overviewByCompanyId.get(r.id);
+        return {
+          ...base,
+          overviewTitle: ov?.title ?? '',
+          overviewBody: ov?.body ?? '',
+        };
+      })
+    );
+    setDeptRecords((deptRes.data || []).map(toBasicEntityRecord));
+    setFacilityRecords((facilityRes.data || []).map(toBasicEntityRecord));
+  };
+
+  // ローカルDBから会社・事業部・施設の概要を読み込む
+  const fetchOverviewData = async () => {
+    const supabase = createClient();
+    const [companyRes, divisionRes, facilityRes] = await Promise.all([
+      supabase.from('company_overview_sections').select('*').order('created_at', { ascending: true }),
+      supabase.from('division_overview_sections').select('*').order('created_at', { ascending: true }),
+      supabase.from('facility_overview_sections').select('*').order('created_at', { ascending: true }),
+    ]);
+
+    if (companyRes.error || divisionRes.error || facilityRes.error) {
+      console.error(
+        '概要取得エラー:',
+        companyRes.error || divisionRes.error || facilityRes.error
+      );
+      return;
+    }
+
+    setOverviewData({
+      company: (companyRes.data || []).map(toOverviewItem),
+      division: (divisionRes.data || []).map(toOverviewItem),
+      facility: (facilityRes.data || []).map(toOverviewItem),
+    });
+  };
+
+  // ローカルDBから求人情報を読み込む
+  const fetchJobs = async () => {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('job_postings')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('求人情報取得エラー:', error);
+      return;
+    }
+
+    setJobs((data || []).map((r) => toJobFormData(r as Record<string, unknown>)));
+  };
+
+  // ローカルDBから担当者マスタを読み込む
+  const fetchContactPersons = async () => {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('contact_persons')
+      .select('id, corp_name, dept_name, facility_name, contact_info_lines')
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      console.error('担当者マスタ取得エラー:', error);
+      return;
+    }
+
+    setContactPersons((data || []).map((r, index) => toContactPerson(r, index)));
+  };
+
+  useEffect(() => {
+    fetchMasterItems();
+    fetchBasicEntities();
+    fetchOverviewData();
+    fetchJobs();
+    fetchContactPersons();
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -227,66 +700,290 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
         ? setDeptRecords
         : setFacilityRecords;
 
-  const handleSaveBasicRecord = (type: EntityType, record: BasicEntityRecord) => {
-    basicSetterFor(type)((prev) => {
-      const exists = prev.some((item) => item.id === record.id);
-      if (exists) {
-        return prev.map((item) => (item.id === record.id ? record : item));
+  const handleSaveBasicRecord = async (type: EntityType, record: BasicEntityRecord) => {
+    const supabase = createClient();
+    const table = BASIC_TABLE_MAP[type];
+    const payload = toDbBasicPayload(type, record);
+    let savedCompanyId = UUID_REGEX.test(record.id) ? record.id : null;
+
+    if (UUID_REGEX.test(record.id)) {
+      const { error } = await supabase
+        .from(table)
+        .update(payload as never)
+        .eq('id', record.id);
+      if (error) {
+        showToast(`更新に失敗しました: ${error.message}`);
+        return;
       }
-      return [...prev, record];
-    });
-    showToast(`${BASIC_META[type].label}基本情報「${record.name}」を保存しました。`);
-  };
-
-  const handleDeleteBasicRecord = (type: EntityType, id: string) => {
-    basicSetterFor(type)((prev) => prev.filter((item) => item.id !== id));
-    showToast(`${BASIC_META[type].label}基本情報を削除しました。`);
-  };
-
-  const handleUpdateMasterItems = (category: MasterCategory, updatedList: MasterItem[]) => {
-    setMasterItems((prev) => ({ ...prev, [category]: updatedList }));
-    showToast('マスタ情報を更新しました。');
-  };
-
-  const handleUpdateContactPersons = (nextList: ContactPerson[]) => {
-    setContactPersons(nextList);
-    showToast('担当者マスタを更新しました。');
-  };
-
-  const handleSaveOverviewItem = (category: OverviewCategory, savedItem: OverviewItem) => {
-    setOverviewData((prev) => {
-      const list = prev[category] || [];
-      const exists = list.some((item) => item.id === savedItem.id);
-      const nextList = exists
-        ? list.map((item) => (item.id === savedItem.id ? savedItem : item))
-        : [...list, savedItem];
-      return { ...prev, [category]: nextList };
-    });
-    showToast(`${OVERVIEW_CONFIG[category].label}「${savedItem.title}」を保存しました。`);
-  };
-
-  const handleDeleteOverviewItem = (category: OverviewCategory, id: string) => {
-    setOverviewData((prev) => ({
-      ...prev,
-      [category]: (prev[category] || []).filter((item) => item.id !== id),
-    }));
-    showToast(`${OVERVIEW_CONFIG[category].label}を削除しました。`);
-  };
-
-  const handleSaveJob = (savedJob: JobFormData) => {
-    setJobs((prev) => {
-      const exists = prev.some((j) => j.id === savedJob.id);
-      if (exists) {
-        return prev.map((j) => (j.id === savedJob.id ? savedJob : j));
+    } else {
+      const { data, error } = await supabase
+        .from(table)
+        .insert(payload as never)
+        .select('id')
+        .single();
+      if (error) {
+        showToast(`登録に失敗しました: ${error.message}`);
+        return;
       }
-      return [...prev, savedJob];
-    });
-    showToast(`求人「${savedJob.title || '無題'}」を${savedJob.publishStatus}で保存しました。`);
+      savedCompanyId = (data as { id: string } | null)?.id ?? null;
+    }
+
+    // 法人の場合は、会社概要も company_id に紐づけて保存する
+    if (
+      type === 'corporate' &&
+      savedCompanyId &&
+      (record.overviewTitle?.trim() || record.overviewBody?.trim())
+    ) {
+      const ovPayload = {
+        company_id: savedCompanyId,
+        title: record.overviewTitle?.trim() || `会社概要（${record.name.trim()}）`,
+        body: record.overviewBody || '',
+      };
+
+      const { data: existingOv } = await supabase
+        .from('company_overview_sections')
+        .select('id')
+        .eq('company_id', savedCompanyId)
+        .maybeSingle();
+
+      if (existingOv?.id) {
+        const { error: ovError } = await supabase
+          .from('company_overview_sections')
+          .update(ovPayload)
+          .eq('id', existingOv.id);
+        if (ovError) {
+          showToast(`会社概要の更新に失敗しました: ${ovError.message}`);
+          return;
+        }
+      } else {
+        const { error: ovError } = await supabase
+          .from('company_overview_sections')
+          .insert(ovPayload);
+        if (ovError) {
+          showToast(`会社概要の登録に失敗しました: ${ovError.message}`);
+          return;
+        }
+      }
+    }
+
+    await Promise.all([fetchBasicEntities(), fetchOverviewData()]);
+    showToast(`${BASIC_META[type].label}基本情報「${record.name}」をDBに保存しました。`);
   };
 
-  const handleDeleteJob = (id: string) => {
-    setJobs((prev) => prev.filter((j) => j.id !== id));
-    showToast('求人を削除しました。');
+  const handleDeleteBasicRecord = async (type: EntityType, id: string) => {
+    const supabase = createClient();
+    const table = BASIC_TABLE_MAP[type];
+
+    if (UUID_REGEX.test(id)) {
+      const { error } = await supabase.from(table).delete().eq('id', id);
+      if (error) {
+        showToast(`削除に失敗しました: ${error.message}`);
+        return;
+      }
+    }
+
+    await fetchBasicEntities();
+    showToast(`${BASIC_META[type].label}基本情報をDBから削除しました。`);
+  };
+
+  const handleUpdateMasterItems = async (
+    category: MasterCategory,
+    updatedList: MasterItem[]
+  ) => {
+    const supabase = createClient();
+    const table = MASTER_TABLE_MAP[category];
+    const currentList = masterItems[category] || [];
+
+    // 1. 画面上で消された項目をDBから削除
+    const updatedIds = new Set(updatedList.map((item) => item.id));
+    const deletedIds = currentList
+      .filter((item) => UUID_REGEX.test(item.id) && !updatedIds.has(item.id))
+      .map((item) => item.id);
+
+    if (deletedIds.length > 0) {
+      const { error } = await supabase.from(table).delete().in('id', deletedIds);
+      if (error) {
+        showToast(`削除に失敗しました: ${error.message}`);
+        return;
+      }
+    }
+
+    // 2. 既存項目の更新（UUIDを持つもの）と新規追加（仮IDのもの）
+    for (const item of updatedList) {
+      const payload = {
+        name: item.name,
+        status: toDbMasterStatus(item.status),
+        sort_order: item.order,
+      };
+
+      if (UUID_REGEX.test(item.id)) {
+        const { error } = await supabase.from(table).update(payload).eq('id', item.id);
+        if (error) {
+          showToast(`更新に失敗しました: ${error.message}`);
+          return;
+        }
+      } else {
+        const { error } = await supabase.from(table).insert(payload);
+        if (error) {
+          showToast(`追加に失敗しました: ${error.message}`);
+          return;
+        }
+      }
+    }
+
+    // 3. DBから最新の一覧を取り直して画面に反映
+    await fetchMasterItems();
+    showToast('マスタ情報をDBに保存しました。');
+  };
+
+  const handleUpdateContactPersons = async (nextList: ContactPerson[]) => {
+    const supabase = createClient();
+    const prevMap = new Map(contactPersons.map((p) => [p.id, p]));
+    const nextIds = new Set(nextList.map((p) => p.id));
+
+    // 1. 削除された担当者をDBから削除
+    const deleteIds = contactPersons
+      .filter((p) => UUID_REGEX.test(p.id) && !nextIds.has(p.id))
+      .map((p) => p.id);
+
+    if (deleteIds.length > 0) {
+      const { error } = await supabase
+        .from('contact_persons')
+        .delete()
+        .in('id', deleteIds);
+      if (error) {
+        showToast(`担当者の削除に失敗しました: ${error.message}`);
+        return;
+      }
+    }
+
+    // 2. 新規追加・更新をDBに反映
+    for (const item of nextList) {
+      const payload = toDbContactPayload(item);
+
+      if (UUID_REGEX.test(item.id) && prevMap.has(item.id)) {
+        const prev = prevMap.get(item.id)!;
+        const isChanged =
+          prev.corpName !== item.corpName ||
+          prev.deptName !== item.deptName ||
+          prev.facilityName !== item.facilityName ||
+          prev.contactInfoLines.join('\n') !== item.contactInfoLines.join('\n');
+
+        if (isChanged) {
+          const { error } = await supabase
+            .from('contact_persons')
+            .update(payload)
+            .eq('id', item.id);
+          if (error) {
+            showToast(`担当者の更新に失敗しました: ${error.message}`);
+            return;
+          }
+        }
+      } else {
+        const { error } = await supabase.from('contact_persons').insert(payload);
+        if (error) {
+          showToast(`担当者の登録に失敗しました: ${error.message}`);
+          return;
+        }
+      }
+    }
+
+    await fetchContactPersons();
+    if (deleteIds.length > 0) {
+      showToast('担当者をDBから削除しました。');
+    } else {
+      showToast('担当者マスタをDBに保存しました。');
+    }
+  };
+
+  const handleSaveOverviewItem = async (
+    category: OverviewCategory,
+    savedItem: OverviewItem
+  ) => {
+    const supabase = createClient();
+    const table = OVERVIEW_TABLE_MAP[category];
+    const payload = {
+      title: savedItem.title,
+      body: savedItem.body,
+    };
+
+    if (UUID_REGEX.test(savedItem.id)) {
+      const { error } = await supabase
+        .from(table)
+        .update(payload)
+        .eq('id', savedItem.id);
+      if (error) {
+        showToast(`更新に失敗しました: ${error.message}`);
+        return;
+      }
+    } else {
+      const { error } = await supabase.from(table).insert(payload);
+      if (error) {
+        showToast(`登録に失敗しました: ${error.message}`);
+        return;
+      }
+    }
+
+    await fetchOverviewData();
+    showToast(`${OVERVIEW_CONFIG[category].label}「${savedItem.title}」をDBに保存しました。`);
+  };
+
+  const handleDeleteOverviewItem = async (category: OverviewCategory, id: string) => {
+    const supabase = createClient();
+    const table = OVERVIEW_TABLE_MAP[category];
+
+    if (UUID_REGEX.test(id)) {
+      const { error } = await supabase.from(table).delete().eq('id', id);
+      if (error) {
+        showToast(`削除に失敗しました: ${error.message}`);
+        return;
+      }
+    }
+
+    await fetchOverviewData();
+    showToast(`${OVERVIEW_CONFIG[category].label}をDBから削除しました。`);
+  };
+
+  const handleSaveJob = async (savedJob: JobFormData) => {
+    const supabase = createClient();
+    const payload = toDbJobPayload(savedJob);
+
+    if (savedJob.id && UUID_REGEX.test(savedJob.id)) {
+      const { error } = await supabase
+        .from('job_postings')
+        .update(payload)
+        .eq('id', savedJob.id);
+      if (error) {
+        showToast(`求人の更新に失敗しました: ${error.message}`);
+        return;
+      }
+    } else {
+      const { error } = await supabase.from('job_postings').insert(payload);
+      if (error) {
+        showToast(`求人の登録に失敗しました: ${error.message}`);
+        return;
+      }
+    }
+
+    await fetchJobs();
+    showToast(
+      `求人「${savedJob.title || '無題'}」を${savedJob.publishStatus}でDBに保存しました。`
+    );
+  };
+
+  const handleDeleteJob = async (id: string) => {
+    const supabase = createClient();
+
+    if (UUID_REGEX.test(id)) {
+      const { error } = await supabase.from('job_postings').delete().eq('id', id);
+      if (error) {
+        showToast(`求人の削除に失敗しました: ${error.message}`);
+        return;
+      }
+    }
+
+    await fetchJobs();
+    showToast('求人をDBから削除しました。');
   };
 
   const handleToggleSummaryStatus = (id: string) => {

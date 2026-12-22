@@ -162,6 +162,7 @@ export const ContactPersonModal = ({
 
 interface ContactPersonCreateModalProps {
   isOpen: boolean;
+  editingContact?: ContactPerson | null;
   corpRecords?: BasicEntityRecord[];
   deptRecords?: BasicEntityRecord[];
   facilityRecords?: BasicEntityRecord[];
@@ -172,6 +173,7 @@ interface ContactPersonCreateModalProps {
 
 export const ContactPersonCreateModal = ({
   isOpen,
+  editingContact = null,
   corpRecords = [],
   deptRecords = [],
   facilityRecords = [],
@@ -202,31 +204,38 @@ export const ContactPersonCreateModal = ({
 
   useEffect(() => {
     if (isOpen) {
-      setSelectedCorp(corpOptions[0] || '');
-      setSelectedDept(deptOptions[0] || '');
-      setSelectedFacility(facilityOptions[0] || '');
-      setContactInfoText('');
+      if (editingContact) {
+        setSelectedCorp(editingContact.corpName || corpOptions[0] || '');
+        setSelectedDept(editingContact.deptName || deptOptions[0] || '');
+        setSelectedFacility(editingContact.facilityName || facilityOptions[0] || '');
+        setContactInfoText((editingContact.contactInfoLines || []).join('\n'));
+      } else {
+        setSelectedCorp(corpOptions[0] || '');
+        setSelectedDept(deptOptions[0] || '');
+        setSelectedFacility(facilityOptions[0] || '');
+        setContactInfoText('');
+      }
       setErrorMsg('');
     }
-  }, [isOpen, corpOptions, deptOptions, facilityOptions]);
+  }, [isOpen, editingContact, corpOptions, deptOptions, facilityOptions]);
 
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCorp || !selectedDept || !selectedFacility || !contactInfoText.trim()) {
-      setErrorMsg('法人・事業部・施設名および担当者情報をすべて入力してください。');
+      setErrorMsg('法人・事業部・施設名および担当者情報を すべて入力してください。');
       return;
     }
     const nextNumber = String(existingCount + 1).padStart(3, '0');
-    const nextCode = `PIC-${nextNumber}`;
+    const nextCode = editingContact ? editingContact.code : `PIC-${nextNumber}`;
     const lines = contactInfoText
       .split('\n')
       .map((l) => l.trim())
       .filter(Boolean);
 
     onAddContactPerson({
-      id: `${nextCode}-${Date.now()}`,
+      id: editingContact ? editingContact.id : `${nextCode}-${Date.now()}`,
       code: nextCode,
       corpName: selectedCorp,
       deptName: selectedDept,
@@ -240,7 +249,9 @@ export const ContactPersonCreateModal = ({
     <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4">
       <div className="w-full max-w-lg bg-white border-2 border-[#FFDB87] rounded-md shadow-xl overflow-hidden">
         <div className="px-5 py-3.5 border-b-2 border-[#FFDB87] flex items-center justify-between bg-white">
-          <h3 className="text-base font-bold text-[#363636]">担当者情報の追加</h3>
+          <h3 className="text-base font-bold text-[#363636]">
+            {editingContact ? '担当者情報の編集' : '担当者情報の追加'}
+          </h3>
           <button
             type="button"
             onClick={onClose}

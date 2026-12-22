@@ -93,12 +93,17 @@ export const MasterManagement = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
+  const [editingContact, setEditingContact] = useState<ContactPerson | null>(null);
+  const [isTabReady, setIsTabReady] = useState(false);
 
   useEffect(() => {
-    if (initialTab) {
+    const savedTab = sessionStorage.getItem('master_active_tab') as MasterTabKey | null;
+    if (savedTab && MASTER_TABS.some((t) => t.key === savedTab)) {
+      setActiveTab(savedTab);
+    } else if (initialTab) {
       setActiveTab(initialTab as MasterTabKey);
-      setEditingId(null);
     }
+    setIsTabReady(true);
   }, [initialTab]);
 
   const currentTabMeta = MASTER_TABS.find((t) => t.key === activeTab);
@@ -152,13 +157,21 @@ export const MasterManagement = ({
     );
   };
 
-  const handleAddContactPerson = (created: ContactPerson) => {
-    onUpdateContactPersons([...contactPersons, created]);
+  const handleAddContactPerson = (saved: ContactPerson) => {
+    if (editingContact) {
+      onUpdateContactPersons(
+        contactPersons.map((cp) => (cp.id === saved.id ? saved : cp))
+      );
+    } else {
+      onUpdateContactPersons([...contactPersons, saved]);
+    }
   };
 
   const handleDeleteContactPerson = (id: string) => {
     onUpdateContactPersons(contactPersons.filter((cp) => cp.id !== id));
   };
+
+  if (!isTabReady) return null;
 
   return (
     <div className="space-y-4">
@@ -179,6 +192,7 @@ export const MasterManagement = ({
               type="button"
               onClick={() => {
                 setActiveTab(tab.key);
+                sessionStorage.setItem('master_active_tab', tab.key);
                 setEditingId(null);
               }}
               className={`px-3.5 py-2 rounded border-2 text-xs font-bold transition-colors cursor-pointer ${
@@ -199,7 +213,12 @@ export const MasterManagement = ({
             title="担当者情報一覧"
             subtitle="「追加」ボタンから法人・事業部・施設名と担当者情報を登録できます。"
             actions={
-              <ActionButton onClick={() => setIsContactModalOpen(true)}>
+              <ActionButton
+                onClick={() => {
+                  setEditingContact(null);
+                  setIsContactModalOpen(true);
+                }}
+              >
                 <Plus size={15} className="mr-1.5" />
                 追加
               </ActionButton>
@@ -245,14 +264,25 @@ export const MasterManagement = ({
                           ))}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
-                          <ActionButton
-                            size="sm"
-                            variant="danger"
-                            onClick={() => handleDeleteContactPerson(cp.id)}
-                          >
-                            <Trash2 size={13} className="mr-1" />
-                            削除
-                          </ActionButton>
+                          <div className="flex items-center gap-2">
+                            <ActionButton
+                              size="sm"
+                              onClick={() => {
+                                setEditingContact(cp);
+                                setIsContactModalOpen(true);
+                              }}
+                            >
+                              編集
+                            </ActionButton>
+                            <ActionButton
+                              size="sm"
+                              variant="danger"
+                              onClick={() => handleDeleteContactPerson(cp.id)}
+                            >
+                              <Trash2 size={13} className="mr-1" />
+                              削除
+                            </ActionButton>
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -264,12 +294,16 @@ export const MasterManagement = ({
 
           <ContactPersonCreateModal
             isOpen={isContactModalOpen}
+            editingContact={editingContact}
             corpRecords={corpRecords}
             deptRecords={deptRecords}
             facilityRecords={facilityRecords}
             existingCount={contactPersons.length}
             onAddContactPerson={handleAddContactPerson}
-            onClose={() => setIsContactModalOpen(false)}
+            onClose={() => {
+              setIsContactModalOpen(false);
+              setEditingContact(null);
+            }}
           />
         </div>
       ) : bundleType ? (
