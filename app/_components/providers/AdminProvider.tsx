@@ -192,6 +192,204 @@ const toOverviewItem = (r: {
   updatedAt: r.updated_at.slice(0, 10),
 });
 
+const toNullableNumber = (v?: string): number | null => {
+  if (!v || !v.trim()) return null;
+  const n = Number(v.replace(/,/g, ''));
+  return Number.isNaN(n) ? null : n;
+};
+
+const toNullableUuid = (v?: string): string | null =>
+  v && UUID_REGEX.test(v) ? v : null;
+
+const PUBLISH_TO_UI: Record<string, JobFormData['publishStatus']> = {
+  published: '公開',
+  unpublished: '未公開',
+  draft: '未公開',
+  in_review: '未公開',
+};
+
+const PUBLISH_TO_DB: Record<string, 'published' | 'unpublished' | 'draft' | 'in_review'> = {
+  公開: 'published',
+  未公開: 'unpublished',
+  published: 'published',
+  unpublished: 'unpublished',
+  draft: 'draft',
+  in_review: 'in_review',
+};
+
+const SALARY_TO_UI: Record<string, string> = {
+  monthly: '月給',
+  daily: '日給',
+  hourly: '時給',
+  yearly: '年俸',
+};
+
+const SALARY_TO_DB: Record<string, 'monthly' | 'daily' | 'hourly' | 'yearly'> = {
+  月給: 'monthly',
+  日給: 'daily',
+  時給: 'hourly',
+  年俸: 'yearly',
+  monthly: 'monthly',
+  daily: 'daily',
+  hourly: 'hourly',
+  yearly: 'yearly',
+};
+
+type DbAgeLimitReason =
+  | 'retirement_age_cap'
+  | 'legal_requirement'
+  | 'career_formation'
+  | 'skill_transfer'
+  | 'artistic_authenticity'
+  | 'senior_employment_promotion';
+
+const AGE_REASON_TO_UI: Record<DbAgeLimitReason, string> = {
+  retirement_age_cap: '定年年齢を上限とするため（省令1号）',
+  legal_requirement: '労働基準法等法令の規定による年齢制限（省令2号）',
+  career_formation: '長期勤続によるキャリア形成を図るため（省令3号のイ）',
+  skill_transfer: '技能・ノウハウの継承の観点から（省令3号のロ）',
+  artistic_authenticity: '芸術・芸能の分野における表現の真実性（省令3号のハ）',
+  senior_employment_promotion: '高年齢者等の雇用の促進のため（省令3号のニ）',
+};
+
+const toDbAgeLimitReason = (enabled: string, reason: string): DbAgeLimitReason | null => {
+  const isLimited = enabled === 'あり' || enabled === 'limited';
+  if (!isLimited) return null;
+
+  if (reason in AGE_REASON_TO_UI) return reason as DbAgeLimitReason;
+  if (reason.includes('法令') || reason.includes('労働基準') || reason.includes('2号')) {
+    return 'legal_requirement';
+  }
+  if (reason.includes('キャリア') || reason.includes('長期勤続') || reason.includes('3号のイ')) {
+    return 'career_formation';
+  }
+  if (reason.includes('技能') || reason.includes('継承') || reason.includes('3号のロ')) {
+    return 'skill_transfer';
+  }
+  if (reason.includes('芸術') || reason.includes('芸能') || reason.includes('3号のハ')) {
+    return 'artistic_authenticity';
+  }
+  if (reason.includes('高年齢') || reason.includes('シニア') || reason.includes('3号のニ')) {
+    return 'senior_employment_promotion';
+  }
+  return 'retirement_age_cap';
+};
+
+const toJobFormData = (r: Record<string, unknown>): JobFormData => {
+  const s = (k: string) => (r[k] != null ? String(r[k]) : '');
+  const imgs = Array.isArray(r.images) ? r.images : [];
+  return {
+    id: s('id'),
+    title: s('title'),
+    detail: s('detail'),
+    publishStatus: PUBLISH_TO_UI[s('publish_status')] ?? '未公開',
+    recruitmentBackground: s('recruitment_background'),
+    requiredQualifications: s('required_qualifications'),
+    education: s('education'),
+    welfareSelect: s('welfare_select'),
+    welfareText: s('welfare_text'),
+    socialInsurance: s('social_insurance'),
+    commutingMethod: s('commuting_method'),
+    salaryType: SALARY_TO_UI[s('salary_type')] ?? '月給',
+    baseSalaryMax: s('base_salary_max'),
+    baseSalaryMin: s('base_salary_min'),
+    treatmentImprovementMax: s('treatment_improvement_max'),
+    treatmentImprovementMin: s('treatment_improvement_min'),
+    qualificationAllowanceMax: s('qualification_allowance_max'),
+    qualificationAllowanceMin: s('qualification_allowance_min'),
+    businessAllowanceMax: s('business_allowance_max'),
+    businessAllowanceMin: s('business_allowance_min'),
+    adjustmentAllowanceMax: s('adjustment_allowance_max'),
+    adjustmentAllowanceMin: s('adjustment_allowance_min'),
+    standbyAllowanceMax: s('standby_allowance_max'),
+    standbyAllowanceMin: s('standby_allowance_min'),
+    visitAllowanceMax: s('visit_allowance_max'),
+    visitAllowanceMin: s('visit_allowance_min'),
+    nightShiftAllowanceMax: s('night_shift_allowance_max'),
+    nightShiftAllowanceMin: s('night_shift_allowance_min'),
+    bonusMax: s('bonus_max'),
+    bonusMin: s('bonus_min'),
+    salaryRemarks: s('salary_remarks'),
+    workStyle: s('work_style'),
+    workHours: s('work_hours'),
+    holidays: s('holidays'),
+    specialHolidays: s('special_holidays'),
+    trainingSystem: s('training_system'),
+    probationPeriod: s('probation_period'),
+    jobDescription: s('job_description'),
+    requirements: s('requirements'),
+    welcomeRequirements: s('welcome_requirements'),
+    selectionProcess: s('selection_process'),
+    photoName: typeof imgs[0] === 'string' ? imgs[0] : '',
+    ageLimitEnabled: r.age_limit_enabled === 'limited' ? 'あり' : 'なし',
+    ageLimitReason:
+      AGE_REASON_TO_UI[s('age_limit_reason') as DbAgeLimitReason] ?? s('age_limit_reason'),
+    ageMax: s('age_max'),
+    ageMin: s('age_min'),
+    contactPersonId: s('contact_person_id'),
+    companyOverviewId: s('company_overview_id'),
+    divisionOverviewId: s('division_overview_id'),
+    facilityOverviewId: s('facility_overview_id'),
+    createdAt: s('created_at').slice(0, 10),
+    updatedAt: s('updated_at').slice(0, 10),
+  };
+};
+
+const toDbJobPayload = (job: JobFormData) => ({
+  title: job.title || '無題',
+  detail: job.detail || null,
+  publish_status: PUBLISH_TO_DB[job.publishStatus] ?? 'draft',
+  recruitment_background: job.recruitmentBackground || null,
+  required_qualifications: job.requiredQualifications || null,
+  education: job.education || null,
+  welfare_select: job.welfareSelect || null,
+  welfare_text: job.welfareText || null,
+  social_insurance: job.socialInsurance || null,
+  commuting_method: job.commutingMethod || null,
+  salary_type: SALARY_TO_DB[job.salaryType] ?? 'monthly',
+  base_salary_max: toNullableNumber(job.baseSalaryMax),
+  base_salary_min: toNullableNumber(job.baseSalaryMin),
+  treatment_improvement_max: toNullableNumber(job.treatmentImprovementMax),
+  treatment_improvement_min: toNullableNumber(job.treatmentImprovementMin),
+  qualification_allowance_max: toNullableNumber(job.qualificationAllowanceMax),
+  qualification_allowance_min: toNullableNumber(job.qualificationAllowanceMin),
+  business_allowance_max: toNullableNumber(job.businessAllowanceMax),
+  business_allowance_min: toNullableNumber(job.businessAllowanceMin),
+  adjustment_allowance_max: toNullableNumber(job.adjustmentAllowanceMax),
+  adjustment_allowance_min: toNullableNumber(job.adjustmentAllowanceMin),
+  standby_allowance_max: toNullableNumber(job.standbyAllowanceMax),
+  standby_allowance_min: toNullableNumber(job.standbyAllowanceMin),
+  visit_allowance_max: toNullableNumber(job.visitAllowanceMax),
+  visit_allowance_min: toNullableNumber(job.visitAllowanceMin),
+  night_shift_allowance_max: toNullableNumber(job.nightShiftAllowanceMax),
+  night_shift_allowance_min: toNullableNumber(job.nightShiftAllowanceMin),
+  bonus_max: toNullableNumber(job.bonusMax),
+  bonus_min: toNullableNumber(job.bonusMin),
+  salary_remarks: job.salaryRemarks || null,
+  work_style: job.workStyle || null,
+  work_hours: job.workHours || null,
+  holidays: job.holidays || null,
+  special_holidays: job.specialHolidays || null,
+  training_system: job.trainingSystem || null,
+  probation_period: job.probationPeriod || null,
+  job_description: job.jobDescription || null,
+  requirements: job.requirements || null,
+  welcome_requirements: job.welcomeRequirements || null,
+  selection_process: job.selectionProcess || null,
+  images: job.photoName ? [job.photoName] : [],
+  age_limit_enabled:
+    job.ageLimitEnabled === 'あり' || job.ageLimitEnabled === 'limited'
+      ? ('limited' as const)
+      : ('none' as const),
+  age_limit_reason: toDbAgeLimitReason(job.ageLimitEnabled, job.ageLimitReason),
+  age_max: toNullableNumber(job.ageMax),
+  age_min: toNullableNumber(job.ageMin),
+  contact_person_id: toNullableUuid(job.contactPersonId),
+  company_overview_id: toNullableUuid(job.companyOverviewId),
+  division_overview_id: toNullableUuid(job.divisionOverviewId),
+  facility_overview_id: toNullableUuid(job.facilityOverviewId),
+});
+
 export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
 
@@ -313,10 +511,27 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
     });
   };
 
+  // ローカルDBから求人情報を読み込む
+  const fetchJobs = async () => {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('job_postings')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('求人情報取得エラー:', error);
+      return;
+    }
+
+    setJobs((data || []).map((r) => toJobFormData(r as Record<string, unknown>)));
+  };
+
   useEffect(() => {
     fetchMasterItems();
     fetchBasicEntities();
     fetchOverviewData();
+    fetchJobs();
   }, []);
 
   const showToast = (msg: string) => {
@@ -630,20 +845,46 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
     showToast(`${OVERVIEW_CONFIG[category].label}をDBから削除しました。`);
   };
 
-  const handleSaveJob = (savedJob: JobFormData) => {
-    setJobs((prev) => {
-      const exists = prev.some((j) => j.id === savedJob.id);
-      if (exists) {
-        return prev.map((j) => (j.id === savedJob.id ? savedJob : j));
+  const handleSaveJob = async (savedJob: JobFormData) => {
+    const supabase = createClient();
+    const payload = toDbJobPayload(savedJob);
+
+    if (savedJob.id && UUID_REGEX.test(savedJob.id)) {
+      const { error } = await supabase
+        .from('job_postings')
+        .update(payload)
+        .eq('id', savedJob.id);
+      if (error) {
+        showToast(`求人の更新に失敗しました: ${error.message}`);
+        return;
       }
-      return [...prev, savedJob];
-    });
-    showToast(`求人「${savedJob.title || '無題'}」を${savedJob.publishStatus}で保存しました。`);
+    } else {
+      const { error } = await supabase.from('job_postings').insert(payload);
+      if (error) {
+        showToast(`求人の登録に失敗しました: ${error.message}`);
+        return;
+      }
+    }
+
+    await fetchJobs();
+    showToast(
+      `求人「${savedJob.title || '無題'}」を${savedJob.publishStatus}でDBに保存しました。`
+    );
   };
 
-  const handleDeleteJob = (id: string) => {
-    setJobs((prev) => prev.filter((j) => j.id !== id));
-    showToast('求人を削除しました。');
+  const handleDeleteJob = async (id: string) => {
+    const supabase = createClient();
+
+    if (UUID_REGEX.test(id)) {
+      const { error } = await supabase.from('job_postings').delete().eq('id', id);
+      if (error) {
+        showToast(`求人の削除に失敗しました: ${error.message}`);
+        return;
+      }
+    }
+
+    await fetchJobs();
+    showToast('求人をDBから削除しました。');
   };
 
   const handleToggleSummaryStatus = (id: string) => {
