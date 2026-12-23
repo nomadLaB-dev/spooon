@@ -417,6 +417,35 @@ const toDbContactPayload = (item: ContactPerson) => ({
   contact_info_lines: item.contactInfoLines.join('\n'),
 });
 
+const toUiAccountStatus = (status: string): '有効' | '停止中' =>
+  status === 'active' ? '有効' : '停止中';
+
+const toDbAccountStatus = (status: '有効' | '停止中'): 'active' | 'suspended' =>
+  status === '有効' ? 'active' : 'suspended';
+
+const toAccount = (r: {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  status: string;
+}): Account => ({
+  id: r.id,
+  name: r.name,
+  email: r.email,
+  role: r.role,
+  status: toUiAccountStatus(r.status),
+  office: '',
+  facility: '',
+});
+
+const toDbAccountPayload = (acc: Omit<Account, 'id'>) => ({
+  name: acc.name,
+  email: acc.email,
+  role: acc.role,
+  status: toDbAccountStatus(acc.status),
+});
+
 export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
 
@@ -570,12 +599,29 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
     setContactPersons((data || []).map((r, index) => toContactPerson(r, index)));
   };
 
+  // ローカルDBからアカウント一覧を読み込む
+  const fetchAccounts = async () => {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('accounts')
+      .select('id, name, email, role, status')
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      console.error('アカウント取得エラー:', error);
+      return;
+    }
+
+    setAccounts((data || []).map(toAccount));
+  };
+
   useEffect(() => {
     fetchMasterItems();
     fetchBasicEntities();
     fetchOverviewData();
     fetchJobs();
     fetchContactPersons();
+    fetchAccounts();
   }, []);
 
   const showToast = (msg: string) => {
@@ -669,28 +715,56 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
     showToast(`「${mediaName}」の作成日・更新期限を更新しました。`);
   };
 
-  const handleToggleAccountStatus = (id: string) => {
-    setAccounts((prev) =>
-      prev.map((a) =>
-        a.id === id ? { ...a, status: a.status === '有効' ? '停止中' : '有効' } : a
-      )
-    );
-    showToast('アカウントのステータスを更新しました。');
+  const handleToggleAccountStatus = async (id: string) => {
+    const target = accounts.find((a) => a.id === id);
+    if (!target) return;
+
+    const nextStatus = target.status === '有効' ? '停止中' : '有効';
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('accounts')
+      .update({ status: toDbAccountStatus(nextStatus) })
+      .eq('id', id);
+
+    if (error) {
+      showToast(`ステータスの更新に失敗しました: ${error.message}`);
+      return;
+    }
+
+    await fetchAccounts();
+    showToast('アカウントのステータスをDBに保存しました。');
   };
 
-  const handleCreateAccount = (newAcc: Omit<Account, 'id'>) => {
-    const created: Account = {
-      ...newAcc,
-      id: `ACC-${String(accounts.length + 1).padStart(3, '0')}`,
-    };
-    setAccounts((prev) => [...prev, created]);
+  const handleCreateAccount = async (newAcc: Omit<Account, 'id'>) => {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('accounts')
+      .insert(toDbAccountPayload(newAcc));
+
+    if (error) {
+      showToast(`アカウントの作成に失敗しました: ${error.message}`);
+      return;
+    }
+
+    await fetchAccounts();
     navigateTo('accountList');
-    showToast(`アカウント「${created.name}」を作成しました。`);
+    showToast(`アカウント「${newAcc.name}」をDBに作成しました。`);
   };
 
-  const handleUpdateAccount = (updatedAcc: Account) => {
-    setAccounts((prev) => prev.map((a) => (a.id === updatedAcc.id ? updatedAcc : a)));
-    showToast(`アカウント「${updatedAcc.name}」を更新しました。`);
+  const handleUpdateAccount = async (updatedAcc: Account) => {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('accounts')
+      .update(toDbAccountPayload(updatedAcc))
+      .eq('id', updatedAcc.id);
+
+    if (error) {
+      showToast(`アカウントの更新に失敗しました: ${error.message}`);
+      return;
+    }
+
+    await fetchAccounts();
+    showToast(`アカウント「${updatedAcc.name}」をDBに更新しました。`);
   };
 
   const basicSetterFor = (type: EntityType) =>
