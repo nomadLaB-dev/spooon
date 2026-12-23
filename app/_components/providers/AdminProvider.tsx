@@ -7,15 +7,6 @@ import {
   BasicEntityRecord,
   ContactPerson,
   EntityType,
-  INITIAL_ACCOUNTS,
-  INITIAL_CONTACT_PERSONS,
-  INITIAL_CORP_DATA,
-  INITIAL_DEPT_DATA,
-  INITIAL_FACILITY_DATA,
-  INITIAL_JOBS,
-  INITIAL_JOB_SUMMARIES,
-  INITIAL_MASTER_ITEMS,
-  INITIAL_OVERVIEW_DATA,
   JobFormData,
   JobSummaryItem,
   SummaryMediaItem,
@@ -455,18 +446,23 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
   const [currentRole, setCurrentRole] = useState<Role>('SuperAdmin');
   const [toastMessage, setToastMessage] = useState('');
 
-  const [accounts, setAccounts] = useState<Account[]>(INITIAL_ACCOUNTS);
-  const [corpRecords, setCorpRecords] = useState<BasicEntityRecord[]>(INITIAL_CORP_DATA);
-  const [deptRecords, setDeptRecords] = useState<BasicEntityRecord[]>(INITIAL_DEPT_DATA);
-  const [facilityRecords, setFacilityRecords] =
-    useState<BasicEntityRecord[]>(INITIAL_FACILITY_DATA);
-  const [masterItems, setMasterItems] =
-    useState<Record<MasterCategory, MasterItem[]>>(INITIAL_MASTER_ITEMS);
-  const [contactPersons, setContactPersons] =
-    useState<ContactPerson[]>(INITIAL_CONTACT_PERSONS);
-  const [overviewData, setOverviewData] = useState<OverviewData>(INITIAL_OVERVIEW_DATA);
-  const [jobs, setJobs] = useState<JobFormData[]>(INITIAL_JOBS);
-  const [jobSummaries, setJobSummaries] = useState<JobSummaryItem[]>(INITIAL_JOB_SUMMARIES);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [corpRecords, setCorpRecords] = useState<BasicEntityRecord[]>([]);
+  const [deptRecords, setDeptRecords] = useState<BasicEntityRecord[]>([]);
+  const [facilityRecords, setFacilityRecords] = useState<BasicEntityRecord[]>([]);
+  const [masterItems, setMasterItems] = useState<Record<MasterCategory, MasterItem[]>>({
+    employment: [],
+    jobType: [],
+    media: [],
+  });
+  const [contactPersons, setContactPersons] = useState<ContactPerson[]>([]);
+  const [overviewData, setOverviewData] = useState<OverviewData>({
+    company: [],
+    division: [],
+    facility: [],
+  });
+  const [jobs, setJobs] = useState<JobFormData[]>([]);
+  const [jobSummaries, setJobSummaries] = useState<JobSummaryItem[]>([]);
   const [viewingJobId, setViewingJobId] = useState<string | null>(null);
 
   // ローカルDBからマスタ3種（雇用形態・職種・求人媒体）を読み込む
