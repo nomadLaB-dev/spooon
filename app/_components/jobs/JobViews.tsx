@@ -116,9 +116,51 @@ export const JobList = ({
 }: JobListProps) => {
   const [subView, setSubView] = useState<'list' | 'create' | 'edit' | 'view'>('list');
   const [activeJob, setActiveJob] = useState<JobFormData | null>(null);
+  const [isRestored, setIsRestored] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [appliedKeyword, setAppliedKeyword] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<JobFormData | null>(null);
+
+  // リロード時に前回の画面（編集・詳細・新規作成）を復元する
+  useEffect(() => {
+    if (isRestored) return;
+    const savedView = sessionStorage.getItem('jobList_subView') as
+      | 'list'
+      | 'create'
+      | 'edit'
+      | 'view'
+      | null;
+    const savedJobId = sessionStorage.getItem('jobList_activeJobId');
+
+    if (!savedView || savedView === 'list') {
+      setIsRestored(true);
+      return;
+    }
+    if (savedView === 'create') {
+      setSubView('create');
+      setIsRestored(true);
+      return;
+    }
+    if (savedJobId) {
+      const target = jobs.find((j) => j.id === savedJobId);
+      if (target) {
+        setActiveJob(target);
+        setSubView(savedView);
+        setIsRestored(true);
+      }
+    }
+  }, [jobs, isRestored]);
+
+  // 画面状態が変わるたびに sessionStorage へ保存する
+  useEffect(() => {
+    if (!isRestored) return;
+    sessionStorage.setItem('jobList_subView', subView);
+    if (activeJob?.id) {
+      sessionStorage.setItem('jobList_activeJobId', activeJob.id);
+    } else {
+      sessionStorage.removeItem('jobList_activeJobId');
+    }
+  }, [subView, activeJob, isRestored]);
 
   useEffect(() => {
     if (!viewingJobId) return;
@@ -126,6 +168,7 @@ export const JobList = ({
     if (target) {
       setActiveJob(target);
       setSubView('view');
+      setIsRestored(true);
     }
     setViewingJobId?.(null);
   }, [viewingJobId, jobs, setViewingJobId]);
@@ -140,6 +183,10 @@ export const JobList = ({
         (j.jobDescription && j.jobDescription.toLowerCase().includes(q))
     );
   }, [jobs, appliedKeyword]);
+
+  if (!isRestored) {
+    return <div className="p-6 text-sm text-gray-500">読み込み中...</div>;
+  }
 
   if (subView === 'create') {
     return (
@@ -166,7 +213,7 @@ export const JobList = ({
         overviewData={overviewData}
         onSave={(saved) => {
           onSaveJob(saved);
-          setSubView('list');
+          setActiveJob(saved);
         }}
         onBack={() => setSubView('list')}
       />
