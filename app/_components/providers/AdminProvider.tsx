@@ -18,6 +18,7 @@ import {
   INITIAL_OVERVIEW_DATA,
   JobFormData,
   JobSummaryItem,
+  SummaryMediaItem,
   MasterCategory,
   MasterItem,
   OverviewCategory,
@@ -615,6 +616,49 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
     setAccounts((data || []).map(toAccount));
   };
 
+  // ローカルDBから求人サマリー（求人＋媒体連携）を読み込む
+  const fetchJobSummaries = async () => {
+    const supabase = createClient();
+    const [jobsRes, boardsRes] = await Promise.all([
+      supabase
+        .from('job_postings')
+        .select('id, title, publish_status, created_at, updated_at')
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('job_summary_boards')
+        .select('id, job_posting_id, media_name, deadline, created_at, updated_at')
+        .order('created_at', { ascending: true }),
+    ]);
+
+    if (jobsRes.error || boardsRes.error) {
+      console.error('求人サマリー取得エラー:', jobsRes.error || boardsRes.error);
+      return;
+    }
+
+    const boardsByJobId = new Map<string, SummaryMediaItem[]>();
+    (boardsRes.data || []).forEach((b) => {
+      const list = boardsByJobId.get(b.job_posting_id) || [];
+      list.push({
+        name: b.media_name,
+        createdAt: b.created_at ? b.created_at.slice(0, 10) : '',
+        updatedAt: b.updated_at ? b.updated_at.slice(0, 10) : '',
+        deadline: b.deadline ? b.deadline.slice(0, 10) : '',
+      });
+      boardsByJobId.set(b.job_posting_id, list);
+    });
+
+    const summaries: JobSummaryItem[] = (jobsRes.data || []).map((j) => ({
+      id: j.id,
+      status: j.publish_status === 'published' ? '公開中' : '停止中',
+      jobName: j.title,
+      mediaList: boardsByJobId.get(j.id) || [],
+      createdAt: j.created_at ? j.created_at.slice(0, 10) : '',
+      updatedAt: j.updated_at ? j.updated_at.slice(0, 10) : '',
+    }));
+
+    setJobSummaries(summaries);
+  };
+
   useEffect(() => {
     fetchMasterItems();
     fetchBasicEntities();
@@ -622,6 +666,7 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
     fetchJobs();
     fetchContactPersons();
     fetchAccounts();
+    fetchJobSummaries();
   }, []);
 
   const showToast = (msg: string) => {
@@ -687,32 +732,40 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
     navigateTo('jobList');
   };
 
-  const handleUpdateSummaryMedia = (
+  const handleUpdateSummaryMedia = async (
     summaryId: string,
     mediaName: string,
     patch: { createdAt?: string; deadline?: string; updatedAt?: string }
   ) => {
-    const todayStr = new Date().toISOString().slice(0, 10);
-    setJobSummaries((prev) =>
-      prev.map((summary) => {
-        if (summary.id !== summaryId) return summary;
-        const nextMediaList = (summary.mediaList || []).map((m) =>
-          m.name === mediaName
-            ? {
-                ...m,
-                ...patch,
-                updatedAt: patch.updatedAt ?? todayStr,
-              }
-            : m
-        );
-        return {
-          ...summary,
-          mediaList: nextMediaList,
-          updatedAt: todayStr,
-        };
-      })
-    );
-    showToast(`「${mediaName}」の作成日・更新期限を更新しました。`);
+    const supabase = createClient();
+    const updatePayload: {
+      created_at?: string;
+      deadline?: string | null;
+      updated_at: string;
+    } = {
+      updated_at: patch.updatedAt || new Date().toISOString(),
+    };
+
+    if (patch.createdAt !== undefined && patch.createdAt !== '') {
+      updatePayload.created_at = patch.createdAt;
+    }
+    if (patch.deadline !== undefined) {
+      updatePayload.deadline = patch.deadline || null;
+    }
+
+    const { error } = await supabase
+      .from('job_summary_boards')
+      .update(updatePayload)
+      .eq('job_posting_id', summaryId)
+      .eq('media_name', mediaName);
+
+    if (error) {
+      showToast(`媒体情報の更新に失敗しました: ${error.message}`);
+      return;
+    }
+
+    await fetchJobSummaries();
+    showToast(`「${mediaName}」の作成日・更新期限をDBに保存しました。`);
   };
 
   const handleToggleAccountStatus = async (id: string) => {
@@ -1060,19 +1113,24 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
     showToast('求人をDBから削除しました。');
   };
 
-  const handleToggleSummaryStatus = (id: string) => {
-    setJobSummaries((prev) =>
-      prev.map((s) =>
-        s.id === id
-          ? {
-              ...s,
-              status: s.status === '公開中' ? '停止中' : '公開中',
-              updatedAt: '2026-12-02',
-            }
-          : s
-      )
-    );
-    showToast('求人サマリのステータスを更新しました。');
+  const handleToggleSummaryStatus = async (id: string) => {
+    const target = jobSummaries.find((s) => s.id === id);
+    if (!target) return;
+
+    const nextPublishStatus = target.status === '公開中' ? 'unpublished' : 'published';
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('job_postings')
+      .update({ publish_status: nextPublishStatus })
+      .eq('id', id);
+
+    if (error) {
+      showToast(`ステータスの更新に失敗しました: ${error.message}`);
+      return;
+    }
+
+    await Promise.all([fetchJobSummaries(), fetchJobs()]);
+    showToast('求人サマリのステータスをDBに保存しました。');
   };
 
   const value: AdminContextValue = {
