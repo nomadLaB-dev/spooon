@@ -8,7 +8,7 @@ interface LoginScreenProps {
 }
 
 export const LoginScreen = ({ onLogin, externalError = '' }: LoginScreenProps) => {
-  const [email, setEmail] = useState('yamada@spoon-example.jp');
+  const [email, setEmail] = useState('test@spoon-example.jp');
   const [password, setPassword] = useState('password123');
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { LoginScreen } from '../../_components/layout/LoginScreen';
+import { createClient } from '../../_lib/supabase/client';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,9 +17,20 @@ export default function LoginPage() {
       return;
     }
 
-    // 開発・仮実装用のCookie設定（本番環境ではHttpOnly Cookieをサーバー側で発行してください）
-    document.cookie = 'session_token=logged_in; path=/; max-age=86400; SameSite=Lax';
+    // Supabase Auth でメール・パスワード認証を実行
+    const supabase = createClient();
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
 
+    // 認証に失敗したらエラーを表示して止める
+    if (error) {
+      setErrorMsg('メールアドレスまたはパスワードが正しくありません。');
+      return;
+    }
+
+    // 成功したらダッシュボードへ移動
     router.push('/dashboard');
     router.refresh();
   };
