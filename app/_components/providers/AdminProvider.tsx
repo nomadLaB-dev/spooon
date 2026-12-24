@@ -699,9 +699,10 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
     showToast(`${email}（${role}）としてログインしました。`);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const supabase = createClient();
+    await supabase.auth.signOut();
     setIsLoggedIn(false);
-    document.cookie = 'session_token=; path=/; max-age=0; SameSite=Lax';
     document.cookie = 'user_role=; path=/; max-age=0; SameSite=Lax';
     router.push('/login');
     router.refresh();

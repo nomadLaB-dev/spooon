@@ -1,14 +1,17 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { createClient } from "./_lib/supabase/server";
 
 export const instant = false;
 
 export default async function HomePage() {
-  const cookieStore = await cookies();
-  const sessionToken = cookieStore.get("session_token")?.value;
+  // サーバー用 Supabase クライアントを作成し、ログイン中のユーザーを確認
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  // 認証状態がない場合は一番最初にログイン画面へ遷移
-  if (!sessionToken) {
+  // 未ログインならログイン画面へ遷移
+  if (!user) {
     redirect("/login");
   }
 
