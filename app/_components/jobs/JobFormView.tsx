@@ -99,12 +99,9 @@ export const JobFormView = ({
             戻る
           </ActionButton>
           {!isReadOnly && (
-            <>
-              <ActionButton variant="secondary" onClick={() => handleSubmit('未公開')}>
-                一時保存
-              </ActionButton>
-              <ActionButton onClick={() => handleSubmit('公開')}>公開</ActionButton>
-            </>
+            <ActionButton onClick={() => handleSubmit()}>
+              保存
+            </ActionButton>
           )}
         </div>
       </div>
@@ -538,12 +535,9 @@ export const JobFormView = ({
           戻る
         </ActionButton>
         {!isReadOnly && (
-          <>
-            <ActionButton variant="secondary" onClick={() => handleSubmit('未公開')}>
-              一時保存
-            </ActionButton>
-            <ActionButton onClick={() => handleSubmit('公開')}>公開</ActionButton>
-          </>
+          <ActionButton onClick={() => handleSubmit()}>
+            保存
+          </ActionButton>
         )}
       </div>
 

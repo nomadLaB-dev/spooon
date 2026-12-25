@@ -10,6 +10,7 @@ export default function JobSummaryPage() {
     <JobSummary
       summaries={admin.jobSummaries}
       onToggleSummaryStatus={admin.handleToggleSummaryStatus}
+      onUpdateSummaryMedia={admin.handleUpdateSummaryMedia}
       onNavigateJobList={() => admin.navigateTo('jobList')}
       onSelectJobDetail={admin.handleOpenJobDetailBySummary}
       onBack={admin.handleBack}

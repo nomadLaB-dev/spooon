@@ -227,7 +227,7 @@ export const JobList = ({
         isReadOnly={true}
         contactPersons={contactPersons}
         overviewData={overviewData}
-        onSave={() => {}}
+        onSave={() => { }}
         onBack={() => setSubView('list')}
         onSwitchToEdit={() => setSubView('edit')}
       />
@@ -405,6 +405,7 @@ export const JobSummary = ({
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('すべて');
   const [editingSummaryId, setEditingSummaryId] = useState<string | null>(null);
+  const [draftStatus, setDraftStatus] = useState<JobSummaryItem['status']>('停止中');
   const [draftMediaDates, setDraftMediaDates] = useState<
     Record<string, { createdAt: string; deadline: string }>
   >({});
@@ -432,12 +433,17 @@ export const JobSummary = ({
       };
     });
     setDraftMediaDates(initialDrafts);
+    setDraftStatus(row.status);
     setEditingSummaryId(row.id);
   };
 
   const handleSaveModal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingSummary) return;
+
+    if (draftStatus !== editingSummary.status) {
+      onToggleSummaryStatus(editingSummary.id);
+    }
 
     const rawMedia = (editingSummary.mediaList || []) as unknown as MediaEntry[];
     rawMedia.forEach((entry) => {
@@ -650,15 +656,17 @@ export const JobSummary = ({
               <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded border-2 border-[#FFDB87] bg-[#FFFDF7]">
                 <div className="flex items-center gap-2.5">
                   <span className="text-xs font-bold text-[#2E1F00]">公開ステータス</span>
-                  <StatusBadge status={editingSummary.status} />
+                  <StatusBadge status={draftStatus} />
                 </div>
                 <ActionButton
                   type="button"
                   size="sm"
-                  variant={editingSummary.status === '公開中' ? 'danger' : 'secondary'}
-                  onClick={() => onToggleSummaryStatus(editingSummary.id)}
+                  variant={draftStatus === '公開中' ? 'danger' : 'secondary'}
+                  onClick={() =>
+                    setDraftStatus((prev) => (prev === '公開中' ? '停止中' : '公開中'))
+                  }
                 >
-                  {editingSummary.status === '公開中' ? '停止にする' : '公開にする'}
+                  {draftStatus === '公開中' ? '停止にする' : '公開にする'}
                 </ActionButton>
               </div>
 
