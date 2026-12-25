@@ -497,7 +497,7 @@ export const INITIAL_OVERVIEW_DATA: OverviewData = {
 export const EMPTY_JOB_FORM: JobFormData = {
   title: '',
   detail: '',
-  publishStatus: '公開',
+  publishStatus: '未公開',
   recruitmentBackground: '',
   requiredQualifications: '',
   education: '',
