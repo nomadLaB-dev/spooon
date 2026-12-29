@@ -7,6 +7,7 @@ import {
   ContactPerson,
   EMPTY_JOB_FORM,
   JobFormData,
+  MasterItem,
   OverviewData,
   PublishStatus,
 } from '../../_data/mockData';
@@ -25,6 +26,7 @@ interface JobFormViewProps {
   initialJob?: JobFormData | null;
   isReadOnly?: boolean;
   contactPersons?: ContactPerson[];
+  mediaOptions?: MasterItem[];
   overviewData?: OverviewData;
   onSave: (job: JobFormData) => void;
   onBack: () => void;
@@ -35,22 +37,50 @@ export const JobFormView = ({
   initialJob,
   isReadOnly = false,
   contactPersons = [],
+  mediaOptions = [],
   overviewData = { company: [], division: [], facility: [] },
   onSave,
   onBack,
   onSwitchToEdit,
 }: JobFormViewProps) => {
-  const [form, setForm] = useState<JobFormData>({ ...EMPTY_JOB_FORM, ...(initialJob || {}) });
+  const [form, setForm] = useState<JobFormData>({
+    ...EMPTY_JOB_FORM,
+    ...(initialJob || {}),
+    mediaBoardIds: initialJob?.mediaBoardIds || [],
+  });
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [isOverviewModalOpen, setIsOverviewModalOpen] = useState(false);
 
   useEffect(() => {
-    setForm({ ...EMPTY_JOB_FORM, ...(initialJob || {}) });
+    setForm({
+      ...EMPTY_JOB_FORM,
+      ...(initialJob || {}),
+      mediaBoardIds: initialJob?.mediaBoardIds || [],
+    });
   }, [initialJob]);
 
   const setField = <K extends keyof JobFormData>(key: K, value: JobFormData[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
+
+  const toggleMediaBoard = (boardId: string) => {
+    setForm((prev) => {
+      const current = prev.mediaBoardIds || [];
+      const next = current.includes(boardId)
+        ? current.filter((id) => id !== boardId)
+        : [...current, boardId];
+      return { ...prev, mediaBoardIds: next };
+    });
+  };
+
+  const selectedMediaIds = form.mediaBoardIds || [];
+  const initialMediaIds = initialJob?.mediaBoardIds || [];
+  const selectableMedia = mediaOptions.filter(
+    (m) =>
+      m.status === '使用中' ||
+      initialMediaIds.includes(m.id) ||
+      selectedMediaIds.includes(m.id)
+  );
 
   const handleSubmit = (statusOverride?: PublishStatus) => {
     const payload: JobFormData = {
@@ -118,6 +148,42 @@ export const JobFormView = ({
           </FieldRow>
 
           <FieldRow label="公開状態">
+            <div className="md:col-span-2">
+              <FieldRow label="掲載媒体（複数選択可）">
+                {selectableMedia.length === 0 ? (
+                  <p className="text-xs text-[#7A5400] py-2">
+                    選択可能な求人媒体がありません。マスタ管理から求人媒体を追加してください。
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2.5 pt-1">
+                    {selectableMedia.map((media) => {
+                      const checked = selectedMediaIds.includes(media.id);
+                      return (
+                        <label
+                          key={media.id}
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded border-2 text-xs font-bold transition-colors ${checked
+                              ? 'border-[#FFB413] bg-[#FFC547]/25 text-[#2E1F00]'
+                              : 'border-[#FFDB87] bg-white text-[#363636]'
+                            } ${isReadOnly ? 'cursor-default opacity-80' : 'cursor-pointer hover:bg-[#FFC547]/15'}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={isReadOnly}
+                            onChange={() => toggleMediaBoard(media.id)}
+                            className="h-4 w-4 accent-[#C78800]"
+                          />
+                          <span>
+                            {media.name}
+                            {media.status !== '使用中' ? '（停止中）' : ''}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </FieldRow>
+            </div>
             <div className="flex items-center gap-4 h-[38px]">
               {(['公開', '未公開'] as PublishStatus[]).map((st) => (
                 <label

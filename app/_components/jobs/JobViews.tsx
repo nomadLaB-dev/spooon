@@ -8,6 +8,7 @@ import {
   JobSummaryItem,
   OverviewData,
   SummaryMediaItem,
+  MasterItem,
 } from '../../_data/mockData';
 import {
   ActionButton,
@@ -22,6 +23,7 @@ import { JobFormView } from './JobFormView';
 type MediaEntry = string | SummaryMediaItem;
 
 interface NormalizedMedia {
+  jobBoardId?: string;
   name: string;
   createdAt: string;
   updatedAt: string;
@@ -42,6 +44,7 @@ const normalizeMediaEntry = (
     };
   }
   return {
+    jobBoardId: entry.jobBoardId,
     name: entry.name,
     createdAt: entry.createdAt || fallbackCreatedAt,
     updatedAt: entry.updatedAt || fallbackUpdatedAt,
@@ -97,6 +100,7 @@ interface JobListProps {
   jobs: JobFormData[];
   contactPersons: ContactPerson[];
   overviewData: OverviewData;
+  mediaOptions?: MasterItem[];
   onSaveJob: (saved: JobFormData) => void;
   onDeleteJob: (id: string) => void;
   onBack: () => void;
@@ -108,6 +112,7 @@ export const JobList = ({
   jobs,
   contactPersons,
   overviewData,
+  mediaOptions = [],
   onSaveJob,
   onDeleteJob,
   onBack,
@@ -195,6 +200,7 @@ export const JobList = ({
         isReadOnly={false}
         contactPersons={contactPersons}
         overviewData={overviewData}
+        mediaOptions={mediaOptions}
         onSave={(saved) => {
           onSaveJob(saved);
           setSubView('list');
@@ -211,6 +217,7 @@ export const JobList = ({
         isReadOnly={false}
         contactPersons={contactPersons}
         overviewData={overviewData}
+        mediaOptions={mediaOptions}
         onSave={(saved) => {
           onSaveJob(saved);
           setActiveJob(saved);
@@ -227,6 +234,7 @@ export const JobList = ({
         isReadOnly={true}
         contactPersons={contactPersons}
         overviewData={overviewData}
+        mediaOptions={mediaOptions}
         onSave={() => { }}
         onBack={() => setSubView('list')}
         onSwitchToEdit={() => setSubView('edit')}
@@ -384,6 +392,7 @@ export const JobList = ({
 
 interface JobSummaryProps {
   summaries: JobSummaryItem[];
+  mediaOptions?: MasterItem[];
   onToggleSummaryStatus: (id: string) => void;
   onNavigateJobList: () => void;
   onSelectJobDetail?: (row: JobSummaryItem) => void;
@@ -392,20 +401,31 @@ interface JobSummaryProps {
     mediaName: string,
     patch: { createdAt?: string; deadline?: string; updatedAt?: string }
   ) => void;
+  onSaveSummary?: (
+    summaryId: string,
+    payload: {
+      nextStatus?: JobSummaryItem['status'];
+      selectedMediaBoardIds: string[];
+      mediaDates: Record<string, { createdAt: string; deadline: string }>;
+    }
+  ) => void;
   onBack: () => void;
 }
 
 export const JobSummary = ({
   summaries,
+  mediaOptions = [],
   onToggleSummaryStatus,
   onSelectJobDetail,
   onUpdateSummaryMedia,
+  onSaveSummary,
   onBack,
 }: JobSummaryProps) => {
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('すべて');
   const [editingSummaryId, setEditingSummaryId] = useState<string | null>(null);
   const [draftStatus, setDraftStatus] = useState<JobSummaryItem['status']>('停止中');
+  const [draftMediaBoardIds, setDraftMediaBoardIds] = useState<string[]>([]);
   const [draftMediaDates, setDraftMediaDates] = useState<
     Record<string, { createdAt: string; deadline: string }>
   >({});
@@ -421,30 +441,9 @@ export const JobSummary = ({
     [summaries, editingSummaryId]
   );
 
-  const openEditModal = (row: JobSummaryItem) => {
-    setHoveredMedia(null);
-    const rawMedia = (row.mediaList || []) as unknown as MediaEntry[];
-    const initialDrafts: Record<string, { createdAt: string; deadline: string }> = {};
-    rawMedia.forEach((entry) => {
-      const normalized = normalizeMediaEntry(entry, row.createdAt || '', row.updatedAt || '');
-      initialDrafts[normalized.name] = {
-        createdAt: normalized.createdAt,
-        deadline: normalized.deadline,
-      };
-    });
-    setDraftMediaDates(initialDrafts);
-    setDraftStatus(row.status);
-    setEditingSummaryId(row.id);
-  };
-
-  const handleSaveModal = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingSummary) return;
-
-    if (draftStatus !== editingSummary.status) {
-      onToggleSummaryStatus(editingSummary.id);
-    }
-
+  const existingMediaMap = useMemo(() => {
+    const map = new Map<string, NormalizedMedia>();
+    if (!editingSummary) return map;
     const rawMedia = (editingSummary.mediaList || []) as unknown as MediaEntry[];
     rawMedia.forEach((entry) => {
       const normalized = normalizeMediaEntry(
@@ -452,15 +451,95 @@ export const JobSummary = ({
         editingSummary.createdAt || '',
         editingSummary.updatedAt || ''
       );
-      const draft = draftMediaDates[normalized.name];
-      if (!draft) return;
-      if (draft.createdAt !== normalized.createdAt || draft.deadline !== normalized.deadline) {
-        onUpdateSummaryMedia?.(editingSummary.id, normalized.name, {
-          createdAt: draft.createdAt,
-          deadline: draft.deadline,
-        });
+      const boardId =
+        normalized.jobBoardId ||
+        mediaOptions.find((m) => m.name === normalized.name)?.id ||
+        '';
+      if (boardId) {
+        map.set(boardId, normalized);
       }
     });
+    return map;
+  }, [editingSummary, mediaOptions]);
+
+  const initialMediaBoardIds = useMemo(
+    () => Array.from(existingMediaMap.keys()),
+    [existingMediaMap]
+  );
+
+  const selectableMedia = useMemo(
+    () =>
+      mediaOptions.filter(
+        (m) =>
+          m.status === '使用中' ||
+          initialMediaBoardIds.includes(m.id) ||
+          draftMediaBoardIds.includes(m.id)
+      ),
+    [mediaOptions, initialMediaBoardIds, draftMediaBoardIds]
+  );
+
+  const openEditModal = (row: JobSummaryItem) => {
+    setHoveredMedia(null);
+    const rawMedia = (row.mediaList || []) as unknown as MediaEntry[];
+    const initialBoardIds: string[] = [];
+    const initialDrafts: Record<string, { createdAt: string; deadline: string }> = {};
+    rawMedia.forEach((entry) => {
+      const normalized = normalizeMediaEntry(entry, row.createdAt || '', row.updatedAt || '');
+      const boardId =
+        normalized.jobBoardId ||
+        mediaOptions.find((m) => m.name === normalized.name)?.id ||
+        '';
+      if (!boardId) return;
+      if (!initialBoardIds.includes(boardId)) {
+        initialBoardIds.push(boardId);
+      }
+      initialDrafts[boardId] = {
+        createdAt: normalized.createdAt,
+        deadline: normalized.deadline,
+      };
+    });
+    setDraftMediaBoardIds(initialBoardIds);
+    setDraftMediaDates(initialDrafts);
+    setDraftStatus(row.status);
+    setEditingSummaryId(row.id);
+  };
+
+  const toggleDraftMediaBoard = (boardId: string) => {
+    const today = new Date().toISOString().slice(0, 10);
+    setDraftMediaBoardIds((prev) =>
+      prev.includes(boardId) ? prev.filter((id) => id !== boardId) : [...prev, boardId]
+    );
+    setDraftMediaDates((prev) =>
+      prev[boardId] ? prev : { ...prev, [boardId]: { createdAt: today, deadline: '' } }
+    );
+  };
+
+  const handleSaveModal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSummary) return;
+
+    if (onSaveSummary) {
+      onSaveSummary(editingSummary.id, {
+        nextStatus: draftStatus !== editingSummary.status ? draftStatus : undefined,
+        selectedMediaBoardIds: draftMediaBoardIds,
+        mediaDates: draftMediaDates,
+      });
+    } else {
+      if (draftStatus !== editingSummary.status) {
+        onToggleSummaryStatus(editingSummary.id);
+      }
+      draftMediaBoardIds.forEach((boardId) => {
+        const existing = existingMediaMap.get(boardId);
+        const draft = draftMediaDates[boardId];
+        if (!existing || !draft) return;
+        if (draft.createdAt !== existing.createdAt || draft.deadline !== existing.deadline) {
+          onUpdateSummaryMedia?.(editingSummary.id, existing.name, {
+            createdAt: draft.createdAt,
+            deadline: draft.deadline,
+          });
+        }
+      });
+    }
 
     setEditingSummaryId(null);
   };
