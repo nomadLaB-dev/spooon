@@ -11,6 +11,7 @@ export default function JobListPage() {
       jobs={admin.jobs}
       contactPersons={admin.contactPersons}
       overviewData={admin.overviewData}
+      mediaOptions={admin.masterItems.media}
       onSaveJob={admin.handleSaveJob}
       onDeleteJob={admin.handleDeleteJob}
       onBack={admin.handleBack}

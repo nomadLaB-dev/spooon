@@ -95,7 +95,6 @@ export const AccountList = ({
           <table className="min-w-full divide-y-2 divide-[#FFDB87] text-sm">
             <thead className="bg-white">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">ID</th>
                 <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">状態</th>
                 <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">氏名</th>
                 <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">
@@ -113,16 +112,13 @@ export const AccountList = ({
             <tbody className="divide-y-2 divide-[#FFDB87] bg-white">
               {filteredAccounts.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-[#7A5400]">
+                  <td colSpan={6} className="px-4 py-8 text-center text-[#7A5400]">
                     該当するアカウントはありません。
                   </td>
                 </tr>
               ) : (
                 filteredAccounts.map((acc) => (
                   <tr key={acc.id} className="hover:bg-[#FFC547]/15">
-                    <td className="px-4 py-3 whitespace-nowrap font-mono text-xs text-[#363636]">
-                      {acc.id}
-                    </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <StatusBadge status={acc.status} />
                     </td>
@@ -323,7 +319,6 @@ export const AccountDetail = ({ account, onUpdateAccount, onBack }: AccountDetai
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-[#2E1F00]">アカウント詳細（{account.id}）</h1>
         <div className="flex items-center gap-2">
           <ActionButton variant="outline" onClick={onBack}>
             <ArrowLeft size={15} className="mr-1.5" />
@@ -351,9 +346,6 @@ export const AccountDetail = ({ account, onUpdateAccount, onBack }: AccountDetai
       <SectionCard title="アカウント情報" actions={<StatusBadge status={draft.status} />}>
         <form onSubmit={handleSave} className="space-y-4 max-w-3xl">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <FieldRow label="アカウントID">
-              <TextInput value={draft.id} disabled />
-            </FieldRow>
 
             <FieldRow label="ステータス">
               <SelectInput

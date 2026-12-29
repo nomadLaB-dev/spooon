@@ -122,9 +122,11 @@ export interface JobFormData {
   facilityOverviewId: string;
   createdAt?: string;
   updatedAt?: string;
+  mediaBoardIds?: string[];
 }
 
 export interface SummaryMediaItem {
+  jobBoardId?: string;
   name: string;
   createdAt: string;
   updatedAt?: string;

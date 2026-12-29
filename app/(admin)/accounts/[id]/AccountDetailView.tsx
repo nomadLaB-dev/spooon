@@ -14,7 +14,7 @@ export function AccountDetailView() {
   if (!account) {
     return (
       <SectionCard title="アカウントが見つかりません">
-        <p className="text-sm mb-4">ID「{decodeURIComponent(id)}」のアカウントは存在しません。</p>
+        <p className="text-sm mb-4">指定されたアカウントは存在しません。</p>
         <ActionButton variant="outline" onClick={() => admin.navigateTo('accountList')}>
           アカウント一覧へ戻る
         </ActionButton>
