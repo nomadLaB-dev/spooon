@@ -88,7 +88,7 @@ export const ContactPersonModal = ({
     <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4">
       <div className="bg-white border-2 border-[#FFDB87] rounded-md shadow-xl w-full max-w-2xl overflow-hidden">
         <div className="px-5 py-3.5 border-b-2 border-[#FFDB87] flex items-center justify-between bg-white">
-          <h3 className="text-base font-bold text-[#2E1F00]">担当者IDの選択</h3>
+          <h3 className="text-base font-bold text-[#2E1F00]">担当者の選択</h3>
           <button
             type="button"
             onClick={onClose}
@@ -107,11 +107,10 @@ export const ContactPersonModal = ({
               return (
                 <label
                   key={cp.id}
-                  className={`flex items-start gap-3 p-3.5 rounded border-2 cursor-pointer transition-colors ${
-                    checked
+                  className={`flex items-start gap-3 p-3.5 rounded border-2 cursor-pointer transition-colors ${checked
                       ? 'border-[#FFDB87] bg-[#FFC547]/25'
                       : 'border-[#FFDB87] bg-white hover:bg-[#FFC547]/10'
-                  }`}
+                    }`}
                 >
                   <input
                     type="radio"
@@ -123,9 +122,6 @@ export const ContactPersonModal = ({
                   />
                   <div className="flex-1 min-w-0 text-sm space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2 py-0.5 rounded bg-[#2E1F00] text-[#FFC547] text-xs font-bold">
-                        {cp.code}
-                      </span>
                       <span className="font-bold text-[#363636]">
                         {cp.corpName} / {cp.deptName} / {cp.facilityName}
                       </span>
@@ -388,11 +384,10 @@ export const CombinedOverviewModal = ({
           return (
             <label
               key={item.id}
-              className={`flex items-start gap-3 p-3 rounded border-2 cursor-pointer transition-colors ${
-                checked
+              className={`flex items-start gap-3 p-3 rounded border-2 cursor-pointer transition-colors ${checked
                   ? 'border-[#FFDB87] bg-[#FFC547]/25'
                   : 'border-[#FFDB87] bg-white hover:bg-[#FFC547]/10'
-              }`}
+                }`}
             >
               <input
                 type="radio"

@@ -191,11 +191,10 @@ export const MasterManagement = ({
                 sessionStorage.setItem('master_active_tab', tab.key);
                 setEditingId(null);
               }}
-              className={`px-3.5 py-2 rounded border-2 text-xs font-bold transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[#FFB413] border-[#FFDB87] text-[#363636] shadow-2xs'
-                  : 'bg-white border-[#FFDB87] text-[#363636] hover:bg-[#FFC547]/20'
-              }`}
+              className={`px-3.5 py-2 rounded border-2 text-xs font-bold transition-colors cursor-pointer ${active
+                ? 'bg-[#FFB413] border-[#FFDB87] text-[#363636] shadow-2xs'
+                : 'bg-white border-[#FFDB87] text-[#363636] hover:bg-[#FFC547]/20'
+                }`}
             >
               {tab.label}
             </button>
@@ -225,9 +224,6 @@ export const MasterManagement = ({
                 <thead className="bg-white">
                   <tr>
                     <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">
-                      コード
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">
                       法人 / 事業部 / 施設名
                     </th>
                     <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">
@@ -241,16 +237,13 @@ export const MasterManagement = ({
                 <tbody className="divide-y-2 divide-[#FFDB87] bg-white">
                   {contactPersons.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="px-4 py-8 text-center text-[#7A5400]">
+                      <td colSpan={3} className="px-4 py-8 text-center text-[#7A5400]">
                         登録された担当者情報はありません。
                       </td>
                     </tr>
                   ) : (
                     contactPersons.map((cp) => (
                       <tr key={cp.id} className="hover:bg-[#FFC547]/15">
-                        <td className="px-4 py-3 whitespace-nowrap font-mono text-xs font-bold text-[#2E1F00]">
-                          {cp.code}
-                        </td>
                         <td className="px-4 py-3 text-[#363636]">
                           {cp.corpName} / {cp.deptName} / {cp.facilityName}
                         </td>

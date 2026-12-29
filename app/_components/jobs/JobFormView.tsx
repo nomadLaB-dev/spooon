@@ -462,25 +462,28 @@ export const JobFormView = ({
         </div>
       </SectionCard>
 
-      <SectionCard title="担当者ID">
+      <SectionCard title="担当者">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="text-sm font-bold text-[#2E1F00]">
-              担当者ID: {selectedContact?.code || '未選択'}
-            </div>
-            {selectedContact && (
-              <div className="text-xs text-slate-600 space-y-0.5">
-                <div>
+            {selectedContact ? (
+              <>
+                <div className="text-sm font-bold text-[#2E1F00]">
                   {selectedContact.corpName} / {selectedContact.deptName} /{' '}
                   {selectedContact.facilityName}
                 </div>
-                <div>{selectedContact.contactInfoLines?.[0]}</div>
-              </div>
+                {selectedContact.contactInfoLines?.[0] && (
+                  <div className="text-xs text-slate-600">
+                    {selectedContact.contactInfoLines?.[0]}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="text-sm font-bold text-[#2E1F00]">未選択</div>
             )}
           </div>
           {!isReadOnly && (
             <ActionButton variant="outline" onClick={() => setIsContactModalOpen(true)}>
-              担当者IDを選択
+              担当者を選択
             </ActionButton>
           )}
         </div>
