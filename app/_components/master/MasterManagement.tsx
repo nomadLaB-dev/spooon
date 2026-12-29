@@ -340,7 +340,6 @@ export const MasterManagement = ({
             <table className="min-w-full divide-y-2 divide-[#FFDB87] text-sm">
               <thead className="bg-white">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">ID</th>
                   <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">状態</th>
                   <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">項目名</th>
                   <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">
@@ -351,16 +350,13 @@ export const MasterManagement = ({
               <tbody className="divide-y-2 divide-[#FFDB87] bg-white">
                 {currentList.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center text-[#7A5400]">
+                    <td colSpan={3} className="px-4 py-8 text-center text-[#7A5400]">
                       マスタ項目が登録されていません。
                     </td>
                   </tr>
                 ) : (
                   currentList.map((item) => (
                     <tr key={item.id} className="hover:bg-[#FFC547]/15">
-                      <td className="px-4 py-3 whitespace-nowrap font-mono text-xs text-[#363636]">
-                        {item.id}
-                      </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <StatusBadge status={item.status} />
                       </td>

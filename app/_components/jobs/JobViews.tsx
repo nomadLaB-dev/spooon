@@ -500,7 +500,7 @@ export const JobSummary = ({
             <TextInput
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              placeholder="ID・求人名・媒体名で検索..."
+              placeholder="求人名・媒体名で検索..."
             />
           </div>
           <SelectInput

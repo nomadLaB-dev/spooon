@@ -585,7 +585,7 @@ export const EntityMasterBundle = ({
           <TextInput
             value={overviewKeyword}
             onChange={(e) => setOverviewKeyword(e.target.value)}
-            placeholder="タイトル・本文・IDで検索..."
+            placeholder="タイトル・本文で検索..."
           />
           {overviewKeyword && (
             <ActionButton variant="outline" onClick={() => setOverviewKeyword('')}>
@@ -598,7 +598,6 @@ export const EntityMasterBundle = ({
           <table className="min-w-full divide-y-2 divide-[#FFDB87] text-sm">
             <thead className="bg-white">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">ID</th>
                 <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">
                   タイトル
                 </th>
@@ -616,16 +615,13 @@ export const EntityMasterBundle = ({
             <tbody className="divide-y-2 divide-[#FFDB87] bg-white">
               {filteredOverviewItems.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-[#7A5400]">
+                  <td colSpan={4} className="px-4 py-8 text-center text-[#7A5400]">
                     登録された{overviewLabel}はありません。
                   </td>
                 </tr>
               ) : (
                 filteredOverviewItems.map((ov) => (
                   <tr key={ov.id} className="hover:bg-[#FFC547]/15">
-                    <td className="px-4 py-3 whitespace-nowrap font-mono text-xs text-[#363636]">
-                      {ov.id}
-                    </td>
                     <td className="px-4 py-3 font-medium text-[#363636]">{ov.title}</td>
                     <td className="px-4 py-3 text-xs text-[#363636] max-w-md">
                       <div className="line-clamp-2">{ov.body}</div>
@@ -771,7 +767,6 @@ export const EntityMasterBundle = ({
               <table className="min-w-full divide-y-2 divide-[#FFDB87] text-sm">
                 <thead className="bg-white">
                   <tr>
-                    <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">ID</th>
                     <th className="px-4 py-3 text-left text-xs font-bold text-[#2E1F00]">
                       {meta.nameLabel}
                     </th>
@@ -792,7 +787,7 @@ export const EntityMasterBundle = ({
                 <tbody className="divide-y-2 divide-[#FFDB87] bg-white">
                   {filteredRecords.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-[#7A5400]">
+                      <td colSpan={5} className="px-4 py-8 text-center text-[#7A5400]">
                         該当する{meta.label}情報はありません。
                       </td>
                     </tr>
@@ -803,9 +798,6 @@ export const EntityMasterBundle = ({
                         : null;
                       return (
                         <tr key={rec.id} className="hover:bg-[#FFC547]/15">
-                          <td className="px-4 py-3 whitespace-nowrap font-mono text-xs text-[#363636]">
-                            {rec.id}
-                          </td>
                           <td className="px-4 py-3 font-medium text-[#363636]">{rec.name}</td>
                           <td className="px-4 py-3 text-[#363636]">
                             {isCorporateIntegrated ? (
