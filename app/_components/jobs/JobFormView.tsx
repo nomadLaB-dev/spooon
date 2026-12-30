@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Edit, Upload } from 'lucide-react';
+import { ArrowLeft, Edit, Upload, X } from 'lucide-react';
 import {
   ALLOWANCE_UPPER_LOWER_PAIRS,
   ContactPerson,
@@ -19,7 +19,7 @@ import {
   TextArea,
   TextInput,
 } from '../ui/FormControls';
-import { CombinedOverviewModal, ContactPersonModal } from '../ui/Modals';
+import { CombinedOverviewModal, ContactPersonModal, JobBoardSelectModal } from '../ui/Modals';
 import { StatusBadge } from '../ui/StatusAndToast';
 
 interface JobFormViewProps {
@@ -50,6 +50,7 @@ export const JobFormView = ({
   });
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [isOverviewModalOpen, setIsOverviewModalOpen] = useState(false);
+  const [isMediaModalOpen, setIsMediaModalOpen] = useState(false);
 
   useEffect(() => {
     setForm({
@@ -63,24 +64,22 @@ export const JobFormView = ({
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const toggleMediaBoard = (boardId: string) => {
-    setForm((prev) => {
-      const current = prev.mediaBoardIds || [];
-      const next = current.includes(boardId)
-        ? current.filter((id) => id !== boardId)
-        : [...current, boardId];
-      return { ...prev, mediaBoardIds: next };
-    });
-  };
+  const removeMediaBoard = (boardId: string) => {
+  setForm((prev) => ({
+    ...prev,
+    mediaBoardIds: (prev.mediaBoardIds || []).filter((id) => id !== boardId),
+  }));
+};
 
-  const selectedMediaIds = form.mediaBoardIds || [];
-  const initialMediaIds = initialJob?.mediaBoardIds || [];
-  const selectableMedia = mediaOptions.filter(
-    (m) =>
-      m.status === '使用中' ||
-      initialMediaIds.includes(m.id) ||
-      selectedMediaIds.includes(m.id)
-  );
+const selectedMediaIds = form.mediaBoardIds || [];
+const selectedMediaItems = selectedMediaIds.map((id) => {
+  const found = mediaOptions.find((m) => m.id === id);
+  return {
+    id,
+    name: found?.name || '不明な媒体',
+    isInactive: found ? found.status !== '使用中' : false,
+  };
+});
 
   const handleSubmit = (statusOverride?: PublishStatus) => {
     const payload: JobFormData = {
@@ -148,42 +147,6 @@ export const JobFormView = ({
           </FieldRow>
 
           <FieldRow label="公開状態">
-            <div className="md:col-span-2">
-              <FieldRow label="掲載媒体（複数選択可）">
-                {selectableMedia.length === 0 ? (
-                  <p className="text-xs text-[#7A5400] py-2">
-                    選択可能な求人媒体がありません。マスタ管理から求人媒体を追加してください。
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap gap-2.5 pt-1">
-                    {selectableMedia.map((media) => {
-                      const checked = selectedMediaIds.includes(media.id);
-                      return (
-                        <label
-                          key={media.id}
-                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded border-2 text-xs font-bold transition-colors ${checked
-                              ? 'border-[#FFB413] bg-[#FFC547]/25 text-[#2E1F00]'
-                              : 'border-[#FFDB87] bg-white text-[#363636]'
-                            } ${isReadOnly ? 'cursor-default opacity-80' : 'cursor-pointer hover:bg-[#FFC547]/15'}`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            disabled={isReadOnly}
-                            onChange={() => toggleMediaBoard(media.id)}
-                            className="h-4 w-4 accent-[#C78800]"
-                          />
-                          <span>
-                            {media.name}
-                            {media.status !== '使用中' ? '（停止中）' : ''}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
-              </FieldRow>
-            </div>
             <div className="flex items-center gap-4 h-[38px]">
               {(['公開', '未公開'] as PublishStatus[]).map((st) => (
                 <label
@@ -205,6 +168,48 @@ export const JobFormView = ({
               <StatusBadge status={form.publishStatus} />
             </div>
           </FieldRow>
+
+          <div className="md:col-span-2">
+            <FieldRow label="掲載媒体">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {selectedMediaItems.length === 0 ? (
+                  <span className="text-xs text-[#7A5400]">未選択</span>
+                ) : (
+                  selectedMediaItems.map((media) => (
+                    <span
+                      key={media.id}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border-2 border-[#FFB413] bg-[#FFC547]/25 text-xs font-bold text-[#2E1F00]"
+                    >
+                      <span>
+                        {media.name}
+                        {media.isInactive ? '（停止中）' : ''}
+                      </span>
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          onClick={() => removeMediaBoard(media.id)}
+                          className="text-[#7A5400] hover:text-[#2E1F00] cursor-pointer"
+                          title={`${media.name}を解除`}
+                        >
+                          <X size={13} />
+                        </button>
+                      )}
+                    </span>
+                  ))
+                )}
+                {!isReadOnly && (
+                  <ActionButton
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setIsMediaModalOpen(true)}
+                  >
+                    掲載媒体を選択
+                  </ActionButton>
+                )}
+              </div>
+            </FieldRow>
+          </div>
 
           <div className="md:col-span-2">
             <FieldRow label="求人詳細">
@@ -635,6 +640,13 @@ export const JobFormView = ({
           }));
         }}
         onClose={() => setIsOverviewModalOpen(false)}
+      />
+      <JobBoardSelectModal
+        isOpen={isMediaModalOpen}
+        mediaOptions={mediaOptions}
+        selectedIds={selectedMediaIds}
+        onConfirm={(nextIds) => setField('mediaBoardIds', nextIds)}
+        onClose={() => setIsMediaModalOpen(false)}
       />
     </div>
   );

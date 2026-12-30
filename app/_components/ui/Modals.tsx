@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
 import {
   BasicEntityRecord,
   ContactPerson,
+  MasterItem,
   OverviewItem,
 } from '../../_data/mockData';
 import {
@@ -483,6 +484,163 @@ export const CombinedOverviewModal = ({
                 divisionOverviewId: tempDivisionId,
                 facilityOverviewId: tempFacilityId,
               });
+              onClose();
+            }}
+          >
+            決定
+          </ActionButton>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface JobBoardSelectModalProps {
+  isOpen: boolean;
+  mediaOptions: MasterItem[];
+  selectedIds: string[];
+  onConfirm: (nextIds: string[]) => void;
+  onClose: () => void;
+  zIndexClass?: string;
+}
+
+export const JobBoardSelectModal = ({
+  isOpen,
+  mediaOptions,
+  selectedIds,
+  onConfirm,
+  onClose,
+  zIndexClass = 'z-50',
+}: JobBoardSelectModalProps) => {
+  const [tempIds, setTempIds] = useState<string[]>(selectedIds);
+  const [keyword, setKeyword] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setTempIds(selectedIds);
+      setKeyword('');
+    }
+  }, [isOpen, selectedIds]);
+
+  const filteredMedia = useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    return mediaOptions.filter((m) => {
+      const visible =
+        m.status === '使用中' || selectedIds.includes(m.id) || tempIds.includes(m.id);
+      if (!visible) return false;
+      if (!q) return true;
+      return m.name.toLowerCase().includes(q);
+    });
+  }, [mediaOptions, selectedIds, tempIds, keyword]);
+
+  if (!isOpen) return null;
+
+  const toggleId = (id: string) => {
+    setTempIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  return (
+    <div
+      className={`fixed inset-0 ${zIndexClass} bg-slate-900/45 flex items-center justify-center p-4`}
+      onClick={onClose}
+    >
+      <div
+        className="bg-white border-2 border-[#FFDB87] rounded-md shadow-xl w-full max-w-2xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-5 py-3.5 border-b-2 border-[#FFDB87] flex items-center justify-between bg-white">
+          <h3 className="text-base font-bold text-[#2E1F00]">掲載媒体の選択</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-[#363636] hover:opacity-75 cursor-pointer"
+            title="閉じる"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#7A5400] pointer-events-none"
+              />
+              <input
+                type="text"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder="媒体名で検索..."
+                className="w-full pl-9 pr-3 py-2 text-sm rounded border-2 border-[#FFDB87] bg-white text-[#363636] focus:outline-none focus:border-[#FFB413]"
+              />
+            </div>
+            {keyword && (
+              <ActionButton type="button" size="sm" variant="outline" onClick={() => setKeyword('')}>
+                クリア
+              </ActionButton>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between text-xs text-[#7A5400]">
+            <span>選択中: {tempIds.length}件</span>
+            {tempIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setTempIds([])}
+                className="font-bold underline hover:opacity-75 cursor-pointer"
+              >
+                すべて解除
+              </button>
+            )}
+          </div>
+
+          <div className="max-h-[45vh] overflow-y-auto space-y-2 pr-1">
+            {filteredMedia.length === 0 ? (
+              <p className="py-6 text-center text-xs text-[#7A5400]">
+                {mediaOptions.length === 0
+                  ? '選択可能な求人媒体がありません。マスタ管理から求人媒体を追加してください。'
+                  : '条件に一致する求人媒体がありません。'}
+              </p>
+            ) : (
+              filteredMedia.map((media) => {
+                const checked = tempIds.includes(media.id);
+                return (
+                  <label
+                    key={media.id}
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded border-2 cursor-pointer transition-colors ${
+                      checked
+                        ? 'border-[#FFB413] bg-[#FFC547]/25'
+                        : 'border-[#FFDB87] bg-white hover:bg-[#FFC547]/10'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleId(media.id)}
+                      className="h-4 w-4 accent-[#C78800] cursor-pointer"
+                    />
+                    <span className="text-sm font-bold text-[#363636]">
+                      {media.name}
+                      {media.status !== '使用中' ? '（停止中）' : ''}
+                    </span>
+                  </label>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        <div className="px-5 py-3.5 bg-white border-t-2 border-[#FFDB87] flex justify-end gap-2">
+          <ActionButton type="button" variant="outline" onClick={onClose}>
+            キャンセル
+          </ActionButton>
+          <ActionButton
+            type="button"
+            onClick={() => {
+              onConfirm(tempIds);
               onClose();
             }}
           >

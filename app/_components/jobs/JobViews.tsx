@@ -16,7 +16,7 @@ import {
   SelectInput,
   TextInput,
 } from '../ui/FormControls';
-import { ConfirmModal } from '../ui/Modals';
+import { ConfirmModal, JobBoardSelectModal } from '../ui/Modals';
 import { StatusBadge } from '../ui/StatusAndToast';
 import { JobFormView } from './JobFormView';
 
@@ -429,6 +429,7 @@ export const JobSummary = ({
   const [draftMediaDates, setDraftMediaDates] = useState<
     Record<string, { createdAt: string; deadline: string }>
   >({});
+  const [isMediaModalOpen, setIsMediaModalOpen] = useState(false);
   const [hoveredMedia, setHoveredMedia] = useState<{
     media: NormalizedMedia;
     statusText: string;
@@ -480,6 +481,7 @@ export const JobSummary = ({
 
   const openEditModal = (row: JobSummaryItem) => {
     setHoveredMedia(null);
+    setIsMediaModalOpen(false);
     const rawMedia = (row.mediaList || []) as unknown as MediaEntry[];
     const initialBoardIds: string[] = [];
     const initialDrafts: Record<string, { createdAt: string; deadline: string }> = {};
@@ -512,6 +514,24 @@ export const JobSummary = ({
     setDraftMediaDates((prev) =>
       prev[boardId] ? prev : { ...prev, [boardId]: { createdAt: today, deadline: '' } }
     );
+  };
+
+  const applyDraftMediaBoardIds = (nextIds: string[]) => {
+    const today = new Date().toISOString().slice(0, 10);
+    setDraftMediaBoardIds(nextIds);
+    setDraftMediaDates((prev) => {
+      const next = { ...prev };
+      nextIds.forEach((boardId) => {
+        if (!next[boardId]) {
+          const existing = existingMediaMap.get(boardId);
+          next[boardId] = {
+            createdAt: existing?.createdAt || today,
+            deadline: existing?.deadline || '',
+          };
+        }
+      });
+      return next;
+    });
   };
 
   const handleSaveModal = (e: React.FormEvent) => {
@@ -749,77 +769,128 @@ export const JobSummary = ({
                 </ActionButton>
               </div>
 
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-[#2E1F00]">掲載媒体</h3>
+                  <ActionButton
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setIsMediaModalOpen(true)}
+                  >
+                    掲載媒体を選択
+                  </ActionButton>
+                </div>
+                {draftMediaBoardIds.length === 0 ? (
+                  <p className="text-xs text-[#7A5400]">
+                    掲載媒体が選択されていません。「掲載媒体を選択」から追加してください。
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {draftMediaBoardIds.map((boardId) => {
+                      const existing = existingMediaMap.get(boardId);
+                      const master = mediaOptions.find((m) => m.id === boardId);
+                      const displayName = existing?.name || master?.name || '不明な媒体';
+                      const isInactive = master ? master.status !== '使用中' : false;
+                      return (
+                        <span
+                          key={boardId}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border-2 border-[#FFB413] bg-[#FFC547]/25 text-xs font-bold text-[#2E1F00]"
+                        >
+                          <span>
+                            {displayName}
+                            {isInactive ? '（停止中）' : ''}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => toggleDraftMediaBoard(boardId)}
+                            className="text-[#7A5400] hover:text-[#2E1F00] cursor-pointer"
+                            title={`${displayName}を解除`}
+                          >
+                            <X size={13} />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               <div className="space-y-3">
                 <h3 className="text-sm font-bold text-[#2E1F00]">掲載媒体の日付設定</h3>
-                {((editingSummary.mediaList || []) as unknown as MediaEntry[]).map((entry) => {
-                  const normalized = normalizeMediaEntry(
-                    entry,
-                    editingSummary.createdAt || '',
-                    editingSummary.updatedAt || ''
-                  );
-                  const draft = draftMediaDates[normalized.name] || {
-                    createdAt: normalized.createdAt,
-                    deadline: normalized.deadline,
-                  };
-                  const alertMeta = getDeadlineAlertMeta(draft.deadline);
+                {draftMediaBoardIds.length === 0 ? (
+                  <p className="text-xs text-[#7A5400]">
+                    選択中の掲載媒体はありません。
+                  </p>
+                ) : (
+                  draftMediaBoardIds.map((boardId) => {
+                    const existing = existingMediaMap.get(boardId);
+                    const master = mediaOptions.find((m) => m.id === boardId);
+                    const displayName = existing?.name || master?.name || '不明な媒体';
+                    const draft = draftMediaDates[boardId] || {
+                      createdAt: existing?.createdAt || '',
+                      deadline: existing?.deadline || '',
+                    };
+                    const alertMeta = getDeadlineAlertMeta(draft.deadline);
 
-                  return (
-                    <div
-                      key={normalized.name}
-                      className="p-3.5 rounded border-2 border-[#FFDB87] bg-white space-y-2.5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-[#2E1F00]">{normalized.name}</span>
-                        <span
-                          className={`px-2 py-0.5 rounded border text-[11px] ${alertMeta.badgeClass}`}
-                        >
-                          {alertMeta.statusText}
-                        </span>
-                      </div>
+                    return (
+                      <div
+                        key={boardId}
+                        className="p-3.5 rounded border-2 border-[#FFDB87] bg-white space-y-2.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-[#2E1F00]">{displayName}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded border text-[11px] ${alertMeta.badgeClass}`}
+                          >
+                            {alertMeta.statusText}
+                          </span>
+                        </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-xs font-bold text-[#2E1F00] mb-1">
-                            作成日
-                          </label>
-                          <input
-                            type="date"
-                            value={draft.createdAt}
-                            onChange={(e) =>
-                              setDraftMediaDates((prev) => ({
-                                ...prev,
-                                [normalized.name]: {
-                                  ...draft,
-                                  createdAt: e.target.value,
-                                },
-                              }))
-                            }
-                            className="w-full px-3 py-1.5 text-xs rounded border-2 border-[#FFDB87] bg-white text-[#363636]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-[#2E1F00] mb-1">
-                            更新期限（D）
-                          </label>
-                          <input
-                            type="date"
-                            value={draft.deadline}
-                            onChange={(e) =>
-                              setDraftMediaDates((prev) => ({
-                                ...prev,
-                                [normalized.name]: {
-                                  ...draft,
-                                  deadline: e.target.value,
-                                },
-                              }))
-                            }
-                            className="w-full px-3 py-1.5 text-xs rounded border-2 border-[#FFDB87] bg-white text-[#363636]"
-                          />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-bold text-[#2E1F00] mb-1">
+                              作成日
+                            </label>
+                            <input
+                              type="date"
+                              value={draft.createdAt}
+                              onChange={(e) =>
+                                setDraftMediaDates((prev) => ({
+                                  ...prev,
+                                  [boardId]: {
+                                    ...draft,
+                                    createdAt: e.target.value,
+                                  },
+                                }))
+                              }
+                              className="w-full px-3 py-1.5 text-xs rounded border-2 border-[#FFDB87] bg-white text-[#363636]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-[#2E1F00] mb-1">
+                              更新期限（D）
+                            </label>
+                            <input
+                              type="date"
+                              value={draft.deadline}
+                              onChange={(e) =>
+                                setDraftMediaDates((prev) => ({
+                                  ...prev,
+                                  [boardId]: {
+                                    ...draft,
+                                    deadline: e.target.value,
+                                  },
+                                }))
+                              }
+                              className="w-full px-3 py-1.5 text-xs rounded border-2 border-[#FFDB87] bg-white text-[#363636]"
+                            />
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#FFDB87]">
@@ -839,6 +910,14 @@ export const JobSummary = ({
           </div>
         </div>
       )}
+      <JobBoardSelectModal
+        isOpen={isMediaModalOpen && Boolean(editingSummary)}
+        mediaOptions={mediaOptions}
+        selectedIds={draftMediaBoardIds}
+        onConfirm={applyDraftMediaBoardIds}
+        onClose={() => setIsMediaModalOpen(false)}
+        zIndexClass="z-[60]"
+      />
     </div>
   );
 };
